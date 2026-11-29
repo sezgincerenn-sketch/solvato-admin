@@ -29,7 +29,7 @@ cd worker && npm install && npm test && npm run typecheck
 2. `npm run db:migrate`
 3. Sırlar (`npx wrangler secret put AD`): `TICKET_KEY` (32 rastgele bayt, base64url), `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
    `APPLE_PRIVATE_KEY` (.p8 dosyasının içi). `GOOGLE_CLIENT_ID` `wrangler.toml`'da (gizli değil).
-4. `npm run deploy` → adres `https://solvato.<alt-alan>.workers.dev`; uygulamada `AccountConfig.serverBase`.
+4. `npm run deploy` → adres `https://solvato.solfado.workers.dev` (29 Kasım 2026 kuruldu; D1 Doğu Avrupa, `eeur`); uygulamada `AccountConfig.serverBase`.
 5. Apple Developer › Sign in with Apple › sunucu bildirimleri adresi: `…/apple/notifications`.
 
 ## Analitik (1.1, planlandı)

@@ -19,7 +19,7 @@ GOOGLE_CLIENT_ID = ""
 [[d1_databases]]
 binding = "DB"
 database_name = "solvato"
-database_id = "BURAYA_D1_KIMLIGI" # `npx wrangler d1 create solvato` çıktısından
+database_id = "0d689b88-49b1-4c12-bed4-cbe67b5c1616" # Doğu Avrupa (eeur)
 migrations_dir = "migrations"
 
 # IP başına dakikada 60 istek (anahtarlar saklanmaz)
