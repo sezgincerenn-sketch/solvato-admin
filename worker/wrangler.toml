@@ -14,7 +14,7 @@ enabled = false
 [vars]
 APPLE_BUNDLE_ID = "com.solvato.app"
 # Google Cloud Console'daki iOS istemcisinin kimliği (gizli değil)
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "874226265896-9s7gfduaiv1bo0kbo25q0pd30hq1aqoe.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"
