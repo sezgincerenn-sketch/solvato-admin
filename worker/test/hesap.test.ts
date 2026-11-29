@@ -125,6 +125,27 @@ describe("Google ile giriş", () => {
     expect((await call("POST", "/auth/google", { code: "g2", codeVerifier: "v", redirectUri: "evil:/cb" })).status).toBe(401);
   });
 
+  it("Google'ın ilk adı yalnız yeni kimliğin yanıtında; bilette, veritabanında ve var olan hesap yanıtında yok", async () => {
+    await c.googleCode("g-ad", "sub-ad", { given_name: "Ada", family_name: "Lovelace", name: "Ada Lovelace" });
+    const r = await call("POST", "/auth/google", { code: "g-ad", codeVerifier: "v", redirectUri: GOOGLE_REDIRECT });
+    expect(r.body.name).toBe("Ada");
+    expect(JSON.stringify(r.body)).not.toContain("Lovelace");
+    expect(r.body.ticket).not.toContain("Ada");
+    await call("POST", "/account", { ticket: r.body.ticket });
+    const dump = JSON.stringify(
+      ["users", "identities", "sessions", "docs"].map((t) => c.db.raw.prepare(`SELECT * FROM ${t}`).all()),
+    );
+    expect(dump).not.toContain("Ada");
+    await c.googleCode("g-ad2", "sub-ad", { given_name: "Ada" });
+    const again = await call("POST", "/auth/google", { code: "g-ad2", codeVerifier: "v", redirectUri: GOOGLE_REDIRECT });
+    expect(again.body.session).toBeTruthy();
+    expect(again.body.name).toBeUndefined();
+    // Adsız belge: alan hiç yok
+    await c.googleCode("g-adsiz", "sub-adsiz");
+    const noName = await call("POST", "/auth/google", { code: "g-adsiz", codeVerifier: "v", redirectUri: GOOGLE_REDIRECT });
+    expect(noName.body.name).toBeUndefined();
+  });
+
   it("Apple ve Google kimlikleri ayrı hesaplar", async () => {
     await appleAccount("ortak");
     await c.googleCode("g", "ortak");

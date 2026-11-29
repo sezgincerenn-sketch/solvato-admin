@@ -130,14 +130,15 @@ export async function verifyAppleNotification(
 }
 
 // MARK: Google
-/** Kodu (PKCE) kimlik belgesiyle değiştirir ve doğrular; iOS istemcisinin sırrı yok */
+/** Kodu (PKCE) kimlik belgesiyle değiştirir ve doğrular; iOS istemcisinin sırrı yok. Dönüş: kimlik ve (varsa) ilk ad.
+ *  Ad yalnız yeni hesap yanıtında uygulamaya iletilir; saklanmaz, günlüğe yazılmaz (hesap-api.md, Revize 1). */
 export async function verifyGoogle(
   env: Env,
   deps: Deps,
   code: string,
   codeVerifier: string,
   redirectUri: string,
-): Promise<string | null> {
+): Promise<{ sub: string; name?: string } | null> {
   if (!env.GOOGLE_CLIENT_ID || !code || !codeVerifier) return null;
   const expected = env.GOOGLE_CLIENT_ID.split(".").reverse().join(".") + ":/oauth2redirect";
   if (redirectUri !== expected) return null;
@@ -156,5 +157,7 @@ export async function verifyGoogle(
   const body = (await res.json()) as { id_token?: string };
   if (!body.id_token) return null;
   const c = await verify(deps, body.id_token, GOOGLE_KEYS, GOOGLE_ISS, env.GOOGLE_CLIENT_ID);
-  return c?.sub ?? null;
+  if (!c?.sub) return null;
+  const given = typeof c.given_name === "string" ? c.given_name.trim().slice(0, 40) : "";
+  return given ? { sub: c.sub, name: given } : { sub: c.sub };
 }

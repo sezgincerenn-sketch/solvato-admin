@@ -82,13 +82,22 @@ async function findUser(env: Env, p: Provider, sub: string): Promise<string | nu
 }
 
 /** Var olan hesap → oturum; yoksa hiçbir şey saklamadan bilet */
-async function signedIn(env: Env, deps: Deps, p: Provider, sub: string, refresh?: () => Promise<string | null>) {
+/** `name`: Google'ın verdiği ilk ad; yalnız yeni kimliğin yanıtına konur (bilete ve veritabanına girmez) */
+async function signedIn(
+  env: Env,
+  deps: Deps,
+  p: Provider,
+  sub: string,
+  refresh?: () => Promise<string | null>,
+  name?: string,
+) {
   const user = await findUser(env, p, sub);
   if (user) return json(200, { session: await newSession(env, deps, user) });
   const t: Ticket = { p, s: sub, e: deps.now() + TICKET_TTL };
   const r = refresh ? await refresh() : null;
   if (r) t.r = r;
-  return json(200, { ticket: await seal(env.TICKET_KEY, "ticket", JSON.stringify(t)) });
+  const ticket = await seal(env.TICKET_KEY, "ticket", JSON.stringify(t));
+  return json(200, name ? { ticket, name } : { ticket });
 }
 
 // MARK: Yollar
@@ -103,9 +112,9 @@ async function authApple(req: Request, env: Env, deps: Deps) {
 async function authGoogle(req: Request, env: Env, deps: Deps) {
   const b = await readJSON(req, 16 * 1024);
   if (!b) return fail(400, "bad_request");
-  const sub = await verifyGoogle(env, deps, str(b.code), str(b.codeVerifier), str(b.redirectUri));
-  if (!sub) return fail(401, "invalid_token");
-  return signedIn(env, deps, "google", sub);
+  const g = await verifyGoogle(env, deps, str(b.code), str(b.codeVerifier), str(b.redirectUri));
+  if (!g) return fail(401, "invalid_token");
+  return signedIn(env, deps, "google", g.sub, undefined, g.name);
 }
 
 async function createAccount(req: Request, env: Env, deps: Deps) {
