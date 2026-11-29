@@ -14,8 +14,8 @@ enabled = false
 [vars]
 ADMIN_EMAIL = "solfado.destek@gmail.com"
 # Zero Trust kurulunca doldurulur: takım adı (https://<ad>.cloudflareaccess.com) ve Access uygulamasının AUD değeri
-ACCESS_TEAM = ""
-ACCESS_AUD = ""
+ACCESS_TEAM = "broad-firefly-66bc"
+ACCESS_AUD = "4bd6bd6c0422830ec5a5fce1888a62229e5afec025f21c23132bbf079e25cd2e"
 
 [[d1_databases]]
 binding = "DB"
