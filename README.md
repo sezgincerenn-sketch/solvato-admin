@@ -1,7 +1,40 @@
 # Solvato Admin
 
-Solvato uygulamalarının (iOS, sonra Android) **anonim** kullanım analitiği: sunucu, veritabanı ve admin paneli.
-Durum: **planlandı, kod yok.** Uygulamaya 1.1 sürümüyle girecek; 1.0 veri toplamadan çıkıyor.
+Solvato uygulamalarının sunucusu: **hesap ve cihazlar arası ilerleme** (1.0, `worker/`) ve ileride **anonim**
+kullanım analitiği ile admin paneli (1.1, planlandı).
+
+## Hesap sunucusu (`worker/`)
+
+Özellik: `solvato-ios` reposunda `docs/ozellikler/hesap.md`; sözleşme (yollar, belge biçimi) `hesap-api.md`.
+Cloudflare Worker + D1. Apple / Google ile giriş, hesap açma (13 yaş kontrolü uygulamada; sunucu yeni kimlikte hiçbir
+şey saklamadan imzalı bilet döner), silme (Apple bağlantısı da kaldırılır), ilerleme belgesinin eşitlenmesi (sunucu
+belgeyi yorumlamaz; birleştirme uygulamada). Kişisel veri yok: e-posta, ad, doğum yılı, IP saklanmaz; oturum anahtarının
+yalnız özeti, Apple yenileme anahtarı şifreli.
+
+```
+worker/src/index.ts      yollar: POST /auth/apple, /auth/google, /account, /apple/notifications; DELETE /account; GET/PUT /sync
+worker/src/providers.ts  Apple ve Google kimlik belgesi doğrulaması, Apple kod değişimi ve iptal
+worker/src/crypto.ts     JWT (RS256/ES256), AES-GCM mühür, SHA-256
+worker/migrations/       D1 şeması
+worker/test/             testler (D1 yerine node:sqlite, sahte Apple/Google)
+```
+
+```bash
+cd worker && npm install && npm test && npm run typecheck
+```
+
+### İlk kurulum (Cloudflare hesabıyla, bir kez)
+
+1. `npx wrangler d1 create solvato` → çıkan `database_id` `wrangler.toml`'a.
+2. `npm run db:migrate`
+3. Sırlar (`npx wrangler secret put AD`): `TICKET_KEY` (32 rastgele bayt, base64url), `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
+   `APPLE_PRIVATE_KEY` (.p8 dosyasının içi). `GOOGLE_CLIENT_ID` `wrangler.toml`'da (gizli değil).
+4. `npm run deploy` → adres `https://solvato.<alt-alan>.workers.dev`; uygulamada `AccountConfig.serverBase`.
+5. Apple Developer › Sign in with Apple › sunucu bildirimleri adresi: `…/apple/notifications`.
+
+## Analitik (1.1, planlandı)
+
+Durum: **planlandı, kod yok.**
 
 Plan ve kararlar: `solvato-ios` reposunda `docs/PLAN.md` (Paket 4). Kodlamadan önce `docs/ozellikler/analitik.md`
 özellik dokümanı yazılıp Ceren'in onayı alınacak.

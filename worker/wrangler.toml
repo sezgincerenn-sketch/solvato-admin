@@ -1,0 +1,30 @@
+# Solfado hesap sunucusu (Cloudflare Worker + D1). Adres: https://solvato.<hesap>.workers.dev
+# Sırlar repoya girmez; `npx wrangler secret put AD` ile: TICKET_KEY, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY.
+name = "solvato"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+workers_dev = true
+# Wrangler kullanım verisi gönderilmez
+send_metrics = false
+
+# Günlüklerde istek ayrıntısı tutulmaz
+[observability]
+enabled = false
+
+[vars]
+APPLE_BUNDLE_ID = "com.solvato.app"
+# Google Cloud Console'daki iOS istemcisinin kimliği (gizli değil)
+GOOGLE_CLIENT_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "solvato"
+database_id = "BURAYA_D1_KIMLIGI" # `npx wrangler d1 create solvato` çıktısından
+migrations_dir = "migrations"
+
+# IP başına dakikada 60 istek (anahtarlar saklanmaz)
+[[unsafe.bindings]]
+name = "RATE"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
