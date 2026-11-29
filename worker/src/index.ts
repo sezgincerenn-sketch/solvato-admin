@@ -1,8 +1,10 @@
 // Solfado hesap sunucusu (solvato-ios docs/ozellikler/hesap.md, sözleşme hesap-api.md): Apple / Google ile giriş,
 // hesap açma (bilet) ve silme, ilerleme belgesinin eşitlenmesi. Belgenin içi yorumlanmaz, birleştirme uygulamada.
 // Anonim kullanım analitiği (analitik.md): POST /v1/events ve her gün 13 aydan eski kayıtların silinmesi (analytics.ts).
+// Bize yaz (kullanici-testi-revize-2.md): POST /v1/messages, 12 aydan eski mesajlar her gün silinir (messages.ts).
 // Kişisel veri yok: e-posta, ad, doğum yılı, IP saklanmaz ve günlüğe yazılmaz.
 import { cleanup, postEvents } from "./analytics";
+import { cleanupMessages, postMessage } from "./messages";
 import { randomToken, seal, sha256Hex, unseal } from "./crypto";
 import { type Deps, type Env, defaultDeps } from "./env";
 import {
@@ -217,6 +219,12 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
     const { success } = await env.RATE.limit({ key: ip });
     if (!success) return fail(429, "rate_limited");
   }
+  // Bize yaz: aynı IP'den dakikada en çok 3 mesaj (IP yalnız Cloudflare'in sayacında; saklanmaz, günlüğe yazılmaz)
+  if (env.MSG_RATE && route === "POST /v1/messages") {
+    const ip = req.headers.get("cf-connecting-ip") ?? "";
+    const { success } = await env.MSG_RATE.limit({ key: "m:" + ip });
+    if (!success) return fail(429, "rate_limited");
+  }
 
   try {
     switch (route) {
@@ -230,6 +238,8 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
         return await appleNotification(req, env, deps);
       case "POST /v1/events":
         return await postEvents(req, env, deps);
+      case "POST /v1/messages":
+        return await postMessage(req, env, deps);
       case "GET /health":
         // Kurulum kontrolü: sırlar var mı, Apple anahtarı geçerli mi (değerler gösterilmez)
         return json(200, {
@@ -268,5 +278,6 @@ export default {
   /** Günlük temizlik (wrangler.toml [triggers]) */
   async scheduled(_ev: unknown, env: Env): Promise<void> {
     await cleanup(env, defaultDeps);
+    await cleanupMessages(env.DB, defaultDeps);
   },
 };

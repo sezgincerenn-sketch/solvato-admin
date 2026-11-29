@@ -1,4 +1,5 @@
-// Admin panelinin sayfası (tek dosya, dış kaynak yok): üstte tarih aralığı (7 / 30 / 90 gün) ve cihaz türü süzgeci;
+// Admin panelinin sayfası (tek dosya, dış kaynak yok). En üstte Bize yaz mesajları (/api/messages: tarih, mesaj,
+// e-posta, sürüm, cihaz türü; Okundu ve Sil). Altında kullanım: tarih aralığı (7 / 30 / 90 gün) ve cihaz türü süzgeci;
 // dört bölüm: günlük kullanım, huni, konu ve seviye, cihaz ve sürüm. Veriyi /api/summary'den alır. Türkçe, koyu/açık
 // tema sistemden. Grafikler SVG; üstüne gelince değer görünür, her grafiğin altında sayılar tablo olarak da var.
 export const PANEL_HTML = `<!doctype html>
@@ -48,11 +49,25 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 svg text { fill: var(--muted); font-size: 11px; }
 .note { color: var(--muted); font-size: 13px; }
 details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
+.msgs { display: grid; gap: 10px; }
+.msg { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.msg.new { border-color: var(--s1); border-left-width: 4px; }
+.msg .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 13px; }
+.msg .meta b { color: var(--text); font-weight: 600; }
+.msg .meta a { color: var(--s1); overflow-wrap: anywhere; }
+.msg p { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg .actions { display: flex; gap: 8px; }
+.msg .actions button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.msg .actions button.del { color: #c0392b; }
+.badge { display: inline-block; background: var(--s1); color: #fff; border-radius: 999px; padding: 0 8px; font-size: 13px; margin-left: 6px; vertical-align: middle; }
 </style>
 </head>
 <body>
 <main>
-<h1>Solfado · Kullanım</h1>
+<h1>Solfado · Panel</h1>
+<section><h2>Mesajlar<span id="unread"></span></h2><div id="msgs"><p class="note">Yükleniyor…</p></div>
+<p class="note">Uygulamadaki Bize yaz formundan. 12 aydan eskiler kendiliğinden silinir.</p></section>
+<h2>Kullanım</h2>
 <div class="filters">
   <div class="seg" id="days" role="group" aria-label="Tarih aralığı">
     <button data-v="7">7 gün</button><button data-v="30">30 gün</button><button data-v="90">90 gün</button>
@@ -173,6 +188,44 @@ async function load() {
     document.getElementById("out").innerHTML = '<p class="note">Veri alınamadı (' + esc(e.message) + ").</p>";
   }
 }
+// Bize yaz mesajları
+const FORM = { phone: "iPhone", tablet: "iPad" };
+const when = (ms) => new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function renderMessages(list) {
+  const unread = list.filter((m) => !m.read).length;
+  document.getElementById("unread").innerHTML = unread ? '<span class="badge">' + unread + " yeni</span>" : "";
+  document.getElementById("msgs").innerHTML = list.length === 0 ? '<p class="note">Henüz mesaj yok.</p>' :
+    '<div class="msgs">' + list.map((m) =>
+      '<article class="msg' + (m.read ? "" : " new") + '" data-id="' + m.id + '"><div class="meta"><b>' + esc(when(m.created_at)) + "</b>" +
+      "<span>" + (m.email ? '<a href="mailto:' + esc(m.email) + '">' + esc(m.email) + "</a>" : "E-posta yok") + "</span>" +
+      "<span>Sürüm " + esc(m.app) + " · iOS " + esc(m.ios) + "</span><span>" + esc(FORM[m.form] || m.form) + "</span></div>" +
+      "<p>" + esc(m.message) + "</p>" +
+      '<div class="actions"><button data-act="read" data-read="' + (m.read ? "0" : "1") + '">' + (m.read ? "Okunmadı yap" : "Okundu") + "</button>" +
+      '<button class="del" data-act="del">Sil</button></div></article>').join("") + "</div>";
+}
+async function loadMessages() {
+  try {
+    const r = await fetch("api/messages", { credentials: "same-origin" });
+    if (!r.ok) throw new Error(r.status);
+    renderMessages((await r.json()).messages);
+  } catch (e) {
+    document.getElementById("msgs").innerHTML = '<p class="note">Mesajlar alınamadı (' + esc(e.message) + ").</p>";
+  }
+}
+document.getElementById("msgs").addEventListener("click", async (e) => {
+  const b = e.target.closest && e.target.closest("button[data-act]");
+  if (!b) return;
+  const id = b.closest("[data-id]").dataset.id;
+  if (b.dataset.act === "del" && !confirm("Bu mesaj silinsin mi? Geri alınamaz.")) return;
+  b.disabled = true;
+  const r = b.dataset.act === "del"
+    ? await fetch("api/messages/" + id, { method: "DELETE", headers: { "x-panel": "1" }, credentials: "same-origin" })
+    : await fetch("api/messages/" + id + "/read", { method: "POST", headers: { "x-panel": "1", "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ read: b.dataset.read === "1" }) });
+  if (!r.ok) alert("Olmadı (" + r.status + ").");
+  loadMessages();
+});
+loadMessages();
+
 for (const id of ["days", "form"]) {
   document.getElementById(id).addEventListener("click", (e) => {
     const v = e.target.dataset && e.target.dataset.v;

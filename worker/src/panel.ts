@@ -1,11 +1,14 @@
 // Admin paneli (ayrı Worker: wrangler.panel.toml; solvato-ios docs/ozellikler/analitik.md "Admin paneli"). Yalnız Ceren:
 // Cloudflare Access önce e-postaya gelen kodla girişi ister; Worker ayrıca Access'in imzalı belgesini doğrular (takım,
 // AUD, e-posta ADMIN_EMAIL). Ayar eksikse ya da belge geçersizse hiçbir veri gösterilmez. Sayfa panel-html.ts.
+// Bize yaz mesajları: liste, okundu işareti, silme (messages.ts). Değiştiren istekler `x-panel: 1` başlığı ister (başka
+// siteden gönderilen form bu başlığı koyamaz).
 import { type JWK, verifyRS256 } from "./crypto";
 import { type Deps, type PanelEnv, defaultDeps } from "./env";
 import { PANEL_HTML } from "./panel-html";
 import { type Range, summary } from "./stats";
 import { dayOf } from "./analytics";
+import { deleteMessage, listMessages, setRead } from "./messages";
 
 const certCache = new Map<string, { at: number; keys: JWK[] }>();
 
@@ -77,6 +80,29 @@ export async function handlePanel(req: Request, env: PanelEnv, deps: Deps = defa
     const from = dayOf(Math.floor(deps.now() / 1000) - (days - 1) * 86400);
     const body = await summary(env.DB, { from, to: today, form });
     return new Response(JSON.stringify(body), { headers: { ...headers, "content-type": "application/json; charset=utf-8" } });
+  }
+  if (url.pathname === "/api/messages" && req.method === "GET") {
+    return new Response(JSON.stringify({ messages: await listMessages(env.DB) }), {
+      headers: { ...headers, "content-type": "application/json; charset=utf-8" },
+    });
+  }
+  const m = /^\/api\/messages\/(\d{1,15})(\/read)?$/.exec(url.pathname);
+  if (m) {
+    if (req.headers.get("x-panel") !== "1") return new Response("Yetkisiz", { status: 403, headers });
+    const id = Number(m[1]);
+    let done: boolean | null = null;
+    if (m[2] && req.method === "POST") {
+      let read = true;
+      try {
+        read = ((await req.json()) as { read?: unknown }).read !== false;
+      } catch {
+        read = true;
+      }
+      done = await setRead(env.DB, id, read);
+    } else if (!m[2] && req.method === "DELETE") {
+      done = await deleteMessage(env.DB, id);
+    }
+    if (done !== null) return new Response(null, { status: done ? 204 : 404, headers });
   }
   return new Response("Bulunamadı", { status: 404, headers });
 }

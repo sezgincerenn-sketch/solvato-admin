@@ -206,7 +206,7 @@ describe("Panel girişi (Cloudflare Access)", () => {
     expect((await a.get("/", (await a.sign(a.claims())).slice(0, -4) + "AAAA")).status).toBe(403);
     const ok = await a.get("/", await a.sign(a.claims()));
     expect(ok.status).toBe(200);
-    expect(await ok.text()).toContain("Solfado · Kullanım");
+    expect(await ok.text()).toContain("Solfado · Panel");
     const api = await a.get("/api/summary?days=7&form=tablet", await a.sign(a.claims()));
     expect(api.status).toBe(200);
     expect(((await api.json()) as { range: { form: string } }).range.form).toBe("tablet");

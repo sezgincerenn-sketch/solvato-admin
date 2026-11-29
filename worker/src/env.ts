@@ -16,6 +16,8 @@ export interface Env {
   DB: DB;
   /** İstek sınırı (Cloudflare Rate Limiting; anahtarlar saklanmaz) */
   RATE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Bize yaz: IP başına dakikada 3 mesaj */
+  MSG_RATE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   APPLE_BUNDLE_ID: string;
   GOOGLE_CLIENT_ID?: string;
   /** Sırlar */

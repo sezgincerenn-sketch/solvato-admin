@@ -16,7 +16,7 @@ APPLE_BUNDLE_ID = "com.solvato.app"
 # Google Cloud Console'daki iOS istemcisinin kimliği (gizli değil)
 GOOGLE_CLIENT_ID = "874226265896-9s7gfduaiv1bo0kbo25q0pd30hq1aqoe.apps.googleusercontent.com"
 
-# Her gün 03:17 UTC: 13 aydan eski analitik kayıtları silinir (analitik.md)
+# Her gün 03:17 UTC: 13 aydan eski analitik kayıtları (analitik.md) ve 12 aydan eski mesajlar silinir
 [triggers]
 crons = ["17 3 * * *"]
 
@@ -32,3 +32,10 @@ name = "RATE"
 type = "ratelimit"
 namespace_id = "1001"
 simple = { limit = 60, period = 60 }
+
+# Bize yaz: IP başına dakikada 3 mesaj (anahtarlar saklanmaz)
+[[unsafe.bindings]]
+name = "MSG_RATE"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 3, period = 60 }

@@ -60,6 +60,22 @@ Günler Türkiye saatiyle.
 4. Access uygulamasının **AUD** değeri ve takım adı `wrangler.panel.toml`'a (`ACCESS_AUD`, `ACCESS_TEAM`), sonra yeniden
    `npm run deploy:panel`. Bu ikisi boşken panel herkese "Yetkisiz" der (veri gösterilmez).
 
+## Bize yaz mesajları
+
+Özellik: `solvato-ios` reposunda `docs/ozellikler/kullanici-testi-revize-2.md` ("Sunucu sözleşmesi"). Uygulamadaki
+Bize yaz formu aynı Worker'a yazar; panelin en üstünde "Mesajlar" bölümü.
+
+```
+worker/src/messages.ts    POST /v1/messages: message (1–1000 karakter), email (isteğe bağlı), app, ios, form
+                          (phone | tablet); başka alan gelirse 400. 201 kaydedildi, 429 aynı IP'den dakikada 3'ten
+                          fazla (Cloudflare istek sınırı MSG_RATE; IP saklanmaz). 12 aydan eskiler günlük görevle silinir.
+worker/src/panel.ts       GET /api/messages, POST /api/messages/:id/read ({read}), DELETE /api/messages/:id
+                          (değiştirenler `x-panel: 1` başlığı ister)
+worker/migrations/0003_mesajlar.sql   messages (id, created_at, message, email, app, ios, form, read)
+```
+
+Kurulum: `npm run db:migrate`, `npm run deploy`, `npm run deploy:panel` (29 Kasım 2026 yapıldı).
+
 ## Alınmış kararlar
 
 - **Anonim**: isim, e-posta, hesap yok. Her cihaz rastgele bir kimlikle görünür. Uygulamada Ayarlar'dan kapatılabilir.
