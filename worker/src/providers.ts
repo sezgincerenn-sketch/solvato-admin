@@ -77,6 +77,25 @@ export async function appleRefreshToken(env: Env, deps: Deps, code: string): Pro
   return body.refresh_token ?? null;
 }
 
+/** Apple anahtarı çalışıyor mu: geçersiz bir kodla istek; Apple "invalid_grant" derse istemci sırrı (anahtar) doğru */
+export async function appleKeyStatus(env: Env, deps: Deps): Promise<"ok" | "missing" | "invalid_key" | "unreachable"> {
+  let secret: string | null;
+  try {
+    secret = await appleClientSecret(env, deps);
+  } catch {
+    return "invalid_key";
+  }
+  if (!secret) return "missing";
+  const res = await deps.fetch(APPLE_TOKEN, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: form({ client_id: env.APPLE_BUNDLE_ID, client_secret: secret, code: "saglik-kontrolu", grant_type: "authorization_code" }),
+  }).catch(() => null);
+  if (!res) return "unreachable";
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  return body.error === "invalid_grant" ? "ok" : "invalid_key";
+}
+
 /** Hesap silinince Apple'daki bağlantıyı kaldırır (en iyi çaba) */
 export async function appleRevoke(env: Env, deps: Deps, refreshToken: string): Promise<boolean> {
   const secret = await appleClientSecret(env, deps);

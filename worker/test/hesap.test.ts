@@ -214,6 +214,15 @@ describe("Apple bildirimleri", () => {
 });
 
 describe("Genel", () => {
+  it("kurulum kontrolü: Apple anahtarı geçerli, değerler gösterilmez", async () => {
+    const r = await call("GET", "/health");
+    expect(r.body).toEqual({ ticketKey: true, google: true, apple: "ok" });
+    c.env.APPLE_PRIVATE_KEY = undefined;
+    expect((await call("GET", "/health")).body.apple).toBe("missing");
+    c.env.APPLE_PRIVATE_KEY = "bozuk";
+    expect((await call("GET", "/health")).body.apple).toBe("invalid_key");
+  });
+
   it("bilinmeyen yol 404; istek sınırı aşılınca 429", async () => {
     expect((await call("GET", "/yok")).status).toBe(404);
     c.env.RATE = { limit: async () => ({ success: false }) };

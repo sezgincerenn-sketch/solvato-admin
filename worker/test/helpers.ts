@@ -85,7 +85,11 @@ export async function setup() {
       const ok = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
       if (url === APPLE_KEYS) return ok({ keys: [apple.pub] });
       if (url === GOOGLE_KEYS) return ok({ keys: [google.pub] });
-      if (url === APPLE_TOKEN) return ok({ refresh_token: "apple-refresh-1" });
+      if (url === APPLE_TOKEN) {
+        const code = new URLSearchParams(body).get("code");
+        if (code === "saglik-kontrolu") return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+        return ok({ refresh_token: "apple-refresh-1" });
+      }
       if (url === APPLE_REVOKE) return new Response(null, { status: 200 });
       if (url === GOOGLE_TOKEN) {
         const code = new URLSearchParams(body).get("code") ?? "";

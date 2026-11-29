@@ -4,6 +4,7 @@
 import { randomToken, seal, sha256Hex, unseal } from "./crypto";
 import { type Deps, type Env, defaultDeps } from "./env";
 import {
+  appleKeyStatus,
   appleRefreshToken,
   appleRevoke,
   verifyApple,
@@ -215,6 +216,13 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
         return await createAccount(req, env, deps);
       case "POST /apple/notifications":
         return await appleNotification(req, env, deps);
+      case "GET /health":
+        // Kurulum kontrolü: sırlar var mı, Apple anahtarı geçerli mi (değerler gösterilmez)
+        return json(200, {
+          ticketKey: Boolean(env.TICKET_KEY),
+          google: Boolean(env.GOOGLE_CLIENT_ID),
+          apple: await appleKeyStatus(env, deps),
+        });
     }
     const user = await authUser(req, env, deps);
     switch (route) {
