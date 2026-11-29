@@ -9,6 +9,7 @@ export interface Stmt {
   bind(...values: unknown[]): Stmt;
   first<T = Record<string, unknown>>(): Promise<T | null>;
   run(): Promise<{ meta: { changes: number } }>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
 }
 
 export interface Env {
@@ -22,6 +23,17 @@ export interface Env {
   APPLE_TEAM_ID?: string;
   APPLE_KEY_ID?: string;
   APPLE_PRIVATE_KEY?: string;
+}
+
+/** Admin paneli (ayrı Worker, wrangler.panel.toml): aynı veritabanı; giriş Cloudflare Access ile */
+export interface PanelEnv {
+  DB: DB;
+  /** Zero Trust takım adı: https://<ad>.cloudflareaccess.com */
+  ACCESS_TEAM?: string;
+  /** Access uygulamasının "Application Audience (AUD) Tag" değeri */
+  ACCESS_AUD?: string;
+  /** Panele girebilen tek e-posta */
+  ADMIN_EMAIL: string;
 }
 
 export interface Deps {

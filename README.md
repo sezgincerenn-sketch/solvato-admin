@@ -1,7 +1,7 @@
 # Solvato Admin
 
-Solvato uygulamalarının sunucusu: **hesap ve cihazlar arası ilerleme** (1.0, `worker/`) ve ileride **anonim**
-kullanım analitiği ile admin paneli (1.1, planlandı).
+Solvato uygulamalarının sunucusu: **hesap ve cihazlar arası ilerleme** (1.0, `worker/`), **anonim kullanım
+analitiği** ve **admin paneli** (1.1).
 
 ## Hesap sunucusu (`worker/`)
 
@@ -32,12 +32,33 @@ cd worker && npm install && npm test && npm run typecheck
 4. `npm run deploy` → adres `https://solvato.solfado.workers.dev` (29 Kasım 2026 kuruldu; D1 Doğu Avrupa, `eeur`); uygulamada `AccountConfig.serverBase`.
 5. Apple Developer › Sign in with Apple › sunucu bildirimleri adresi: `…/apple/notifications`.
 
-## Analitik (1.1, planlandı)
+## Analitik ve admin paneli (1.1)
 
-Durum: **planlandı, kod yok.**
+Özellik: `solvato-ios` reposunda `docs/ozellikler/analitik.md`. Hesapla aynı Worker ve D1; hesapla **birleştirilmez**
+(tablolar ayrı, ortak kimlik yok).
 
-Plan ve kararlar: `solvato-ios` reposunda `docs/PLAN.md` (Paket 4). Kodlamadan önce `docs/ozellikler/analitik.md`
-özellik dokümanı yazılıp Ceren'in onayı alınacak.
+```
+worker/src/analytics.ts   POST /v1/events (en çok 200 olay; yalnız tanınan olay ve alanlar, bilinmeyen alan atılır),
+                          günlük temizlik: 13 aydan eski olaylar, günlük özetler ve cihazlar silinir (cron 03:17 UTC)
+worker/src/stats.ts       panel sayıları: günlük kullanım, huni, konu ve seviye, cihaz ve sürüm (yalnız toplamlar)
+worker/src/panel.ts       admin paneli: ayrı Worker (wrangler.panel.toml), Cloudflare Access belgesi doğrulanır
+worker/src/panel-html.ts  panel sayfası (tek dosya, dış kaynak yok)
+worker/migrations/0002_analitik.sql   an_devices, an_events (cihaz + sıra numarası tekil), an_days (günlük özet)
+```
+
+Olay listesi uygulamada `SolvatoCore/App/Analytics.swift` (`AnalyticsEvent.schema`) ile aynı; bir olay ya da alan
+eklenirse ikisi birlikte değişir (ve gizlilik metni). IP saklanmaz; istek sınırı IP ve cihaz başına (anahtar saklanmaz).
+Günler Türkiye saatiyle.
+
+### Kurulum (bir kez)
+
+1. `npm run db:migrate` (0002 tabloları), `npm run deploy` (olay yolu ve günlük temizlik).
+2. Panel: `npm run deploy:panel` → `https://panel.solfado.workers.dev`.
+3. Cloudflare **Zero Trust** (ücretsiz): takım adı seçilir; Access › Applications › Add › Self-hosted, alan adı
+   `panel.solfado.workers.dev`, kural: Allow, Emails = `solfado.destek@gmail.com`, giriş yöntemi "One-time PIN". Ya da
+   Workers › panel › Settings › Domains & Routes › workers.dev › "Cloudflare Access"ı açmak aynı uygulamayı kurar.
+4. Access uygulamasının **AUD** değeri ve takım adı `wrangler.panel.toml`'a (`ACCESS_AUD`, `ACCESS_TEAM`), sonra yeniden
+   `npm run deploy:panel`. Bu ikisi boşken panel herkese "Yetkisiz" der (veri gösterilmez).
 
 ## Alınmış kararlar
 
@@ -47,11 +68,3 @@ Plan ve kararlar: `solvato-ios` reposunda `docs/PLAN.md` (Paket 4). Kodlamadan �
   `*.pages.dev` adresleri. Panel Cloudflare Access ile yalnızca Ceren'e açık.
 - **İki uygulama**: her kayıtta `platform` (`ios` / `android`) ve cihaz türü (telefon / tablet).
 - **İleriye dönük**: veritabanı, sonra eklenecek hesap sistemine (Solvato Plus, öğretmen paneli) bağlanabilecek şekilde.
-
-## Planlanan yapı
-
-```
-worker/      API: olay toplama (POST /v1/events), panel sorguları
-migrations/  D1 şeması (installs, sessions, events, funnel_steps; sonra accounts)
-panel/       Admin paneli: aktif cihaz, süre, huni (hangi adımda bırakıldı), konu/seviye, platform ve sürüm dağılımı
-```

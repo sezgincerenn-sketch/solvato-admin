@@ -16,6 +16,10 @@ APPLE_BUNDLE_ID = "com.solvato.app"
 # Google Cloud Console'daki iOS istemcisinin kimliği (gizli değil)
 GOOGLE_CLIENT_ID = "874226265896-9s7gfduaiv1bo0kbo25q0pd30hq1aqoe.apps.googleusercontent.com"
 
+# Her gün 03:17 UTC: 13 aydan eski analitik kayıtları silinir (analitik.md)
+[triggers]
+crons = ["17 3 * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "solvato"

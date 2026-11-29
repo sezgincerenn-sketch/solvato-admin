@@ -7,7 +7,7 @@ Solvato Admin: anonim analitik sunucusu ve admin paneli. Ayrıntı `README.md`; 
   raporlarını İngilizce iste.
 - Kod yazmadan önce özellik dokümanı onaylanmış olmalı (`solvato-ios` reposundaki `ozellik` becerisi).
 - Kişisel veri yok: isim, e-posta, IP adresi, konum, reklam kimliği saklanmaz ve günlüğe yazılmaz. Yeni bir alan
-  eklemeden önce bunun uygulamadaki gizlilik metnini (`src/data/legal.ts`) ve App Store gizlilik etiketini değiştirip
+  eklemeden önce bunun uygulamadaki gizlilik metnini (`solvato-ios` `hukuk.json`) ve App Store gizlilik etiketini değiştirip
   değiştirmediğini kontrol et; değiştiriyorsa önce Ceren'e sor.
 - Sırlar (Cloudflare API anahtarı vb.) repoya girmez.
 - Commit mesajları Türkçe; `main`e push.

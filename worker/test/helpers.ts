@@ -13,11 +13,14 @@ type DatabaseSync = InstanceType<typeof DatabaseSync>;
 export function memoryDB(): DB & { raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec("PRAGMA foreign_keys = ON");
-  raw.exec(readFileSync(new URL("../migrations/0001_hesap.sql", import.meta.url), "utf8"));
+  for (const f of ["0001_hesap.sql", "0002_analitik.sql"]) {
+    raw.exec(readFileSync(new URL("../migrations/" + f, import.meta.url), "utf8"));
+  }
   const stmt = (sql: string, values: unknown[] = []): Stmt => ({
     bind: (...v) => stmt(sql, v),
     first: async <T>() => (raw.prepare(sql).get(...(values as never[])) as T) ?? null,
     run: async () => ({ meta: { changes: Number(raw.prepare(sql).run(...(values as never[])).changes) } }),
+    all: async <T>() => ({ results: raw.prepare(sql).all(...(values as never[])) as T[] }),
   });
   return {
     raw,

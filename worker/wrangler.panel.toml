@@ -1,0 +1,23 @@
+# Solfado admin paneli (ayrı Worker, analitik.md): https://panel.<hesap>.workers.dev
+# Aynı D1 veritabanını okur. workers.dev adresi Cloudflare Access ile korunur (Workers › panel › Settings ›
+# Domains & Routes › workers.dev › "Cloudflare Access"); Worker ayrıca Access belgesini doğrular.
+# Kurulum: npx wrangler deploy -c wrangler.panel.toml
+name = "panel"
+main = "src/panel.ts"
+compatibility_date = "2024-12-01"
+workers_dev = true
+send_metrics = false
+
+[observability]
+enabled = false
+
+[vars]
+ADMIN_EMAIL = "solfado.destek@gmail.com"
+# Zero Trust kurulunca doldurulur: takım adı (https://<ad>.cloudflareaccess.com) ve Access uygulamasının AUD değeri
+ACCESS_TEAM = ""
+ACCESS_AUD = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "solvato"
+database_id = "0d689b88-49b1-4c12-bed4-cbe67b5c1616"

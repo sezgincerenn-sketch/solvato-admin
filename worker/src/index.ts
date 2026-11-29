@@ -1,6 +1,8 @@
 // Solfado hesap sunucusu (solvato-ios docs/ozellikler/hesap.md, sözleşme hesap-api.md): Apple / Google ile giriş,
 // hesap açma (bilet) ve silme, ilerleme belgesinin eşitlenmesi. Belgenin içi yorumlanmaz, birleştirme uygulamada.
+// Anonim kullanım analitiği (analitik.md): POST /v1/events ve her gün 13 aydan eski kayıtların silinmesi (analytics.ts).
 // Kişisel veri yok: e-posta, ad, doğum yılı, IP saklanmaz ve günlüğe yazılmaz.
+import { cleanup, postEvents } from "./analytics";
 import { randomToken, seal, sha256Hex, unseal } from "./crypto";
 import { type Deps, type Env, defaultDeps } from "./env";
 import {
@@ -199,8 +201,9 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
   const { pathname } = new URL(req.url);
   const route = `${req.method} ${pathname}`;
 
-  // İstek sınırı: IP ile (anahtar saklanmaz, günlüğe yazılmaz)
-  if (env.RATE) {
+  // İstek sınırı: IP ile (anahtar saklanmaz, günlüğe yazılmaz). Kullanım verisi bu sınıra sayılmaz (okul Wi-Fi'si gibi
+  // ortak ağda hesap eşitlemesini tüketmesin); onun sınırı cihaz başına (analytics.ts)
+  if (env.RATE && route !== "POST /v1/events") {
     const ip = req.headers.get("cf-connecting-ip") ?? "";
     const { success } = await env.RATE.limit({ key: ip });
     if (!success) return fail(429, "rate_limited");
@@ -216,6 +219,8 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
         return await createAccount(req, env, deps);
       case "POST /apple/notifications":
         return await appleNotification(req, env, deps);
+      case "POST /v1/events":
+        return await postEvents(req, env, deps);
       case "GET /health":
         // Kurulum kontrolü: sırlar var mı, Apple anahtarı geçerli mi (değerler gösterilmez)
         return json(200, {
@@ -250,5 +255,9 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {
     return handle(req, env);
+  },
+  /** Günlük temizlik (wrangler.toml [triggers]) */
+  async scheduled(_ev: unknown, env: Env): Promise<void> {
+    await cleanup(env, defaultDeps);
   },
 };
