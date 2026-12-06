@@ -15,7 +15,7 @@ const TZ_OFFSET = 3 * 3600;
 type Kind = "str" | "int" | "bool" | "wrong";
 /** Olay adı → alan → tür */
 export const SCHEMA: Record<string, Record<string, Kind>> = {
-  open: { ios: "str", theme: "str", largeText: "bool", voiceOver: "bool", lang: "str" },
+  open: { ios: "str", theme: "str", largeText: "bool", voiceOver: "bool", lang: "str", rank: "int", xp: "int" },
   onboarding_step: { step: "str" },
   onboarding_end: { result: "str", level: "int", clef: "str", goal: "int" },
   round_end: { kind: "str", topic: "str", level: "int", questions: "int", correct: "int", seconds: "int", wrong: "wrong" },

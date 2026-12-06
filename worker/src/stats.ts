@@ -1,5 +1,5 @@
 // Admin panelinin sayıları (solvato-ios docs/ozellikler/analitik.md "Admin paneli"): günlük kullanım, huni, konu ve
-// seviye, cihaz ve sürüm. Tarih aralığı ve cihaz türü süzgeci; tek cihazın olay listesi hiçbir sorguda yok (yalnız
+// seviye, ünvanlar (panel-unvan.md), cihaz ve sürüm. Tarih aralığı ve cihaz türü süzgeci; tek cihazın olay listesi hiçbir sorguda yok (yalnız
 // toplamlar). Günler Türkiye saatiyle (analytics.ts dayOf).
 import type { DB } from "./env";
 
@@ -13,6 +13,16 @@ export interface Range {
 
 /** Tanıtım adımları panelde bu sırayla */
 export const STEPS = ["intro", "do", "sol", "teacher", "setup", "account", "done"];
+/** Ünvanlar: uygulamadaki `Ranks` ile aynı (SolvatoCore Logic/Rank.swift); yeni ünvan eklenirse ikisi birlikte değişir */
+export const RANKS: { min: number; label: string }[] = [
+  { min: 0, label: "Yeni Başlayan" }, { min: 100, label: "Meraklı" }, { min: 300, label: "Nota Avcısı" },
+  { min: 600, label: "Çırak" }, { min: 1000, label: "Porte Gezgini" }, { min: 1500, label: "Ritim Tutan" },
+  { min: 2200, label: "Kulağı Açık" }, { min: 3000, label: "Kendinden Emin" }, { min: 4000, label: "Hızlı Okuyucu" },
+  { min: 5500, label: "Deşifreci" }, { min: 7500, label: "Solist" }, { min: 10000, label: "Maestro Adayı" },
+  { min: 13000, label: "Maestro" }, { min: 17000, label: "Virtüöz" }, { min: 22000, label: "Efsane" },
+];
+/** Son ünvana bu kadar XP'den az kalan "yaklaşan" sayılır */
+export const NEAR_XP = 2000;
 const NAMES = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"];
 
 /** Porte konumunu nota adına çevirir: "treble:70" → "Sol4" (Sol anahtarında y=90 Do4, Fa anahtarında y=30 Do4; adım 5) */
@@ -157,6 +167,33 @@ export async function summary(db: DB, r: Range) {
     lang: await dist(`${p("lang")}`),
   };
 
+  // 5. Ünvanlar (panelde Konu ve seviye'nin altında): aralıkta açılan cihazların son açılışındaki ünvan (1.0 sürümü göndermez: "bilgisi olmayan")
+  const top = RANKS.length;
+  const rankRows = await all<{ rank: number | null; n: number; legend: number; near: number }>(
+    db,
+    `SELECT ${p("rank")} AS rank, COUNT(*) AS n,
+       SUM(${p("rank")} >= ?3) AS legend,
+       SUM(${p("rank")} < ?3 AND ${p("xp")} >= ?4) AS near
+     FROM (${lastOpen}) e GROUP BY rank ORDER BY rank`,
+    ...range,
+    top,
+    RANKS[top - 1].min - NEAR_XP,
+  );
+  // Bozuk değer (0 ya da çok büyük) grafiği şişirmesin: 1–100 arası sayılır, gerisi "bilgisi olmayan"
+  const known = rankRows.filter((x) => x.rank != null && x.rank >= 1 && x.rank <= 100);
+  const shown = Math.max(top, ...known.map((x) => x.rank as number));
+  const ranks = {
+    rows: Array.from({ length: shown }, (_, i) => ({
+      rank: i + 1,
+      label: RANKS[i]?.label ?? i + 1 + ". ünvan",
+      n: known.filter((x) => x.rank === i + 1).reduce((a, x) => a + x.n, 0),
+    })),
+    legend: known.reduce((a, x) => a + (x.legend ?? 0), 0),
+    near: known.reduce((a, x) => a + (x.near ?? 0), 0),
+    unknown: rankRows.filter((x) => !known.includes(x)).reduce((a, x) => a + x.n, 0),
+    last: { label: RANKS[top - 1].label, min: RANKS[top - 1].min },
+  };
+
   return {
     range: r,
     daily,
@@ -168,6 +205,7 @@ export async function summary(db: DB, r: Range) {
     levels,
     wrong: wrong.map((w) => ({ note: noteName(w.pos), n: w.n })),
     lessons,
+    ranks,
     device,
   };
 }

@@ -6,7 +6,7 @@ import { BATCH_LIMIT, RETENTION_DAYS, cleanup, dayOf } from "../src/analytics";
 import { b64url } from "../src/crypto";
 import { handle } from "../src/index";
 import { clearAccessCache, handlePanel } from "../src/panel";
-import { noteName, summary } from "../src/stats";
+import { RANKS, noteName, summary } from "../src/stats";
 import type { Deps, PanelEnv } from "../src/env";
 import { type Ctx, setup } from "./helpers";
 
@@ -91,6 +91,20 @@ describe("Olay toplama", () => {
     expect(cols.some((n) => /ip|name_|email|account/.test(String(n)))).toBe(false);
   });
 
+  it("açılışta ünvan ve XP kabul edilir; bozuk değer atılır", async () => {
+    await post([
+      event({ name: "open", props: { ios: "18.2", theme: "dark", largeText: false, voiceOver: false, lang: "tr", rank: 5, xp: 1200, extra: 1 } }),
+      event({ seq: 2, name: "open", props: { ios: "18.2", rank: "Efsane", xp: -3 } }),
+      event({ seq: 3, name: "round_end", props: { kind: "topic", rank: 5, xp: 10 } }),
+    ]);
+    const props = rows("SELECT props FROM an_events ORDER BY seq").map((x) => JSON.parse(x.props as string));
+    expect(props).toEqual([
+      { ios: "18.2", theme: "dark", largeText: false, voiceOver: false, lang: "tr", rank: 5, xp: 1200 },
+      { ios: "18.2" },
+      { kind: "topic" },
+    ]);
+  });
+
   it("parti sınırı ve bozuk gövde", async () => {
     expect((await post([])).status).toBe(400);
     expect((await post(Array.from({ length: BATCH_LIMIT + 1 }, (_, i) => event({ seq: i + 1 })))).status).toBe(400);
@@ -160,6 +174,53 @@ describe("Panel sayıları", () => {
     const ipad = await summary(c.env.DB, { from: dayOf(t - 6 * 86400), to: today, form: "tablet" });
     expect(ipad.funnel.installs).toBe(1);
     expect(ipad.topics[0].rounds).toBe(1);
+  });
+});
+
+describe("Panel: ünvanlar", () => {
+  const D = ["aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd", "eeeeeeee"].map((x) => x + "-1111-4222-8333-444444444444");
+  const open = (device: string, seq: number, props: object, over: object = {}) =>
+    event({ device, seq, name: "open", props: { ios: "18.2", ...props }, ...over });
+
+  it("ünvan listesi uygulamadaki gibi 15 basamak, son Efsane 22.000 XP", () => {
+    expect(RANKS).toHaveLength(15);
+    expect(RANKS[0]).toEqual({ min: 0, label: "Yeni Başlayan" });
+    expect(RANKS[14]).toEqual({ min: 22000, label: "Efsane" });
+  });
+
+  it("son açılıştaki ünvan sayılır; Efsane, yaklaşan ve bilgisi olmayan", async () => {
+    const t = sec();
+    await post([open(D[0], 1, { rank: 1, xp: 40 }, { time: t - 3600 }), open(D[0], 2, { rank: 2, xp: 150 })]);
+    await post([open(D[1], 1, { rank: 15, xp: 23000 })]);
+    await post([open(D[2], 1, { rank: 14, xp: 20500 })]);
+    await post([open(D[3], 1, { rank: 14, xp: 18000 }, { form: "tablet" })]);
+    await post([open(D[4], 1, {}, { version: "1.0" })]);
+    const range = { from: dayOf(t - 6 * 86400), to: dayOf(t) };
+    const s = await summary(c.env.DB, { ...range, form: "all" });
+    expect(s.ranks.rows).toHaveLength(15);
+    expect(s.ranks.rows[0]).toEqual({ rank: 1, label: "Yeni Başlayan", n: 0 });
+    expect(s.ranks.rows[1].n).toBe(1);
+    expect(s.ranks.rows[13].n).toBe(2);
+    expect(s.ranks.rows[14]).toEqual({ rank: 15, label: "Efsane", n: 1 });
+    expect(s.ranks).toMatchObject({ legend: 1, near: 1, unknown: 1, last: { label: "Efsane", min: 22000 } });
+    // iPad süzgeci
+    const ipad = await summary(c.env.DB, { ...range, form: "tablet" });
+    expect(ipad.ranks).toMatchObject({ legend: 0, near: 0, unknown: 0 });
+    expect(ipad.ranks.rows[13].n).toBe(1);
+    // Aralık dışı: hiçbir şey
+    const old = await summary(c.env.DB, { from: dayOf(t - 30 * 86400), to: dayOf(t - 20 * 86400), form: "all" });
+    expect(old.ranks.rows.every((x) => x.n === 0)).toBe(true);
+    expect(old.ranks).toMatchObject({ legend: 0, near: 0, unknown: 0 });
+  });
+
+  it("listede olmayan ünvan (16) da çizilir; bozuk değer bilgisi olmayan sayılır", async () => {
+    await post([open(D[0], 1, { rank: 16, xp: 30000 })]);
+    await post([open(D[1], 1, { rank: 5000, xp: 1 })]);
+    const t = sec();
+    const s = await summary(c.env.DB, { from: dayOf(t), to: dayOf(t), form: "all" });
+    expect(s.ranks.rows).toHaveLength(16);
+    expect(s.ranks.rows[15]).toEqual({ rank: 16, label: "16. ünvan", n: 1 });
+    expect(s.ranks).toMatchObject({ legend: 1, near: 0, unknown: 1 });
   });
 });
 

@@ -40,7 +40,7 @@ cd worker && npm install && npm test && npm run typecheck
 ```
 worker/src/analytics.ts   POST /v1/events (en çok 200 olay; yalnız tanınan olay ve alanlar, bilinmeyen alan atılır),
                           günlük temizlik: 13 aydan eski olaylar, günlük özetler ve cihazlar silinir (cron 03:17 UTC)
-worker/src/stats.ts       panel sayıları: günlük kullanım, huni, konu ve seviye, cihaz ve sürüm (yalnız toplamlar)
+worker/src/stats.ts       panel sayıları: günlük kullanım, huni, konu ve seviye, ünvanlar, cihaz ve sürüm (yalnız toplamlar)
 worker/src/panel.ts       admin paneli: ayrı Worker (wrangler.panel.toml), Cloudflare Access belgesi doğrulanır
 worker/src/panel-html.ts  panel sayfası (tek dosya, dış kaynak yok)
 worker/migrations/0002_analitik.sql   an_devices, an_events (cihaz + sıra numarası tekil), an_days (günlük özet)

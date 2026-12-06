@@ -1,6 +1,6 @@
 // Admin panelinin sayfası (tek dosya, dış kaynak yok). En üstte Bize yaz mesajları (/api/messages: tarih, mesaj,
 // e-posta, sürüm, cihaz türü; Okundu ve Sil). Altında kullanım: tarih aralığı (7 / 30 / 90 gün) ve cihaz türü süzgeci;
-// dört bölüm: günlük kullanım, huni, konu ve seviye, cihaz ve sürüm. Veriyi /api/summary'den alır. Türkçe, koyu/açık
+// beş bölüm: günlük kullanım, huni, konu ve seviye, ünvanlar (panel-unvan.md), cihaz ve sürüm. Veriyi /api/summary'den alır. Türkçe, koyu/açık
 // tema sistemden. Grafikler SVG; üstüne gelince değer görünür, her grafiğin altında sayılar tablo olarak da var.
 export const PANEL_HTML = `<!doctype html>
 <html lang="tr">
@@ -134,6 +134,19 @@ function table(head, rows) {
     rows.map((r) => "<tr>" + r.map((c, i) => '<td class="' + (i ? "n" : "") + '">' + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
 }
 
+/** Ünvanlar: her ünvanda kaç cihaz (son açılış), Efsane'de ve yaklaşan sayıları */
+function ranksSection(k) {
+  const known = k.rows.reduce((a, r) => a + r.n, 0);
+  const tr = (n) => n.toLocaleString("tr-TR");
+  return '<section><h2>Ünvanlar</h2>' + (known === 0
+    ? '<p class="note">Henüz ünvan bilgisi yok. 1.0.1 ve sonrasıyla gelir.</p>'
+    : '<div class="tiles"><div class="tile"><b>' + k.legend + "</b><span>" + esc(k.last.label) + "'de (cihaz)</span></div>" +
+      '<div class="tile"><b>' + k.near + "</b><span>" + esc(k.last.label) + "'ye yaklaşan (2.000 XP'den az kalan)</span></div></div>" +
+      "<h3>Ünvana göre cihaz (aralıktaki son açılış)</h3>" + bars(k.rows.map((r) => ({ label: r.rank + ". " + r.label, n: r.n })), known)) +
+    '<p class="note">Son ünvan ' + esc(k.last.label) + " (" + tr(k.last.min) + " XP). Yaklaşan ya da ulaşan çoğalırsa yeni ünvanlar eklenmeli." +
+    (k.unknown ? " Bilgisi olmayan: " + k.unknown + " cihaz." : "") + "</p></section>";
+}
+
 function render(s) {
   const last = s.daily[s.daily.length - 1] || { dau: 0, wau: 0 };
   const installs = s.daily.reduce((a, d) => a + d.installs, 0);
@@ -170,6 +183,7 @@ function render(s) {
       '<p class="note">' + Object.keys(LABELS.kind).filter((k) => kinds[k] || s.exits[k]).map((k) => lab("kind", k) + " " + pct(s.exits[k] || 0, (s.exits[k] || 0) + (kinds[k] || 0))).join(" · ") + "</p></div>" +
       "<div><h3>En çok yanlış yapılan notalar</h3>" + bars(s.wrong.map((w) => ({ label: w.note, n: w.n }))) +
       "<h3>En çok açılan dersler</h3>" + bars(s.lessons.map((l) => ({ label: l.lesson, n: l.n }))) + "</div></div></section>" +
+    ranksSection(s.ranks) +
     '<section><h2>Cihaz ve sürüm</h2><div class="grid2">' +
       "<div><h3>iPhone / iPad</h3>" + bars(Object.entries(s.device.forms).map(([k, n]) => ({ label: lab("form", k), n })), devTotal) +
       "<h3>Uygulama sürümü</h3>" + bars(dist(s.device.versions, "x")) + "<h3>iOS sürümü</h3>" + bars(dist(s.device.ios, "x")) + "</div>" +
