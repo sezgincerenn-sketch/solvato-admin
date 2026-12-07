@@ -63,6 +63,15 @@ export async function verifyApple(env: Env, deps: Deps, identityToken: string, n
   return c.sub!;
 }
 
+/** Sitedeki hesap silme sayfası (Apple JS, açılır pencere): alıcı Services ID; nonce iOS'taki gibi SHA-256'sı belgede.
+ *  Services ID uygulamanın App ID'siyle aynı gruptaysa Apple aynı kullanıcı kimliğini (sub) verir. */
+export async function verifyAppleWeb(env: Env, deps: Deps, idToken: string, nonce: string): Promise<string | null> {
+  if (!env.APPLE_WEB_SERVICES_ID) return null;
+  const c = await verify(deps, idToken, APPLE_KEYS, [APPLE_ISS], env.APPLE_WEB_SERVICES_ID);
+  if (!c || !nonce || c.nonce !== (await sha256Hex(nonce))) return null;
+  return c.sub!;
+}
+
 /** Tek kullanımlık kodu yenileme anahtarıyla değiştirir (Apple sırları yoksa null; silmede iptal yapılamaz) */
 export async function appleRefreshToken(env: Env, deps: Deps, code: string): Promise<string | null> {
   const secret = await appleClientSecret(env, deps);

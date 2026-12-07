@@ -71,6 +71,9 @@ async function p8(): Promise<string> {
 export const GOOGLE_ID = "123-abc.apps.googleusercontent.com";
 /** Android girişinin alıcısı: web istemcisi */
 export const GOOGLE_WEB_ID = "456-web.apps.googleusercontent.com";
+/** Sitedeki hesap silme sayfası */
+export const APPLE_WEB_ID = "com.solvato.app.web";
+export const SITE = "https://site.example";
 export const GOOGLE_REDIRECT = "com.googleusercontent.apps.123-abc:/oauth2redirect";
 
 export async function setup() {
@@ -110,6 +113,8 @@ export async function setup() {
     APPLE_BUNDLE_ID: "com.solvato.app",
     GOOGLE_CLIENT_ID: GOOGLE_ID,
     GOOGLE_WEB_CLIENT_ID: GOOGLE_WEB_ID,
+    APPLE_WEB_SERVICES_ID: APPLE_WEB_ID,
+    SITE_ORIGIN: SITE,
     TICKET_KEY: b64url(crypto.getRandomValues(new Uint8Array(32))),
     APPLE_TEAM_ID: "TEAM123",
     APPLE_KEY_ID: "KEY123",

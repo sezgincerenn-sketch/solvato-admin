@@ -17,6 +17,9 @@ APPLE_BUNDLE_ID = "com.solvato.app"
 GOOGLE_CLIENT_ID = "874226265896-9s7gfduaiv1bo0kbo25q0pd30hq1aqoe.apps.googleusercontent.com"
 # Android girişi: aynı projedeki web istemcisinin kimliği (gizli değil). Boşken Android ile giriş kapalı.
 # GOOGLE_WEB_CLIENT_ID = ""
+# Sitedeki hesap silme sayfası: Apple Services ID (gizli değil; boşken sayfada Apple ile silme kapalı) ve sitenin adresi
+# APPLE_WEB_SERVICES_ID = ""
+SITE_ORIGIN = "https://sezgincerenn-sketch.github.io"
 
 # Her gün 03:17 UTC: 13 aydan eski analitik kayıtları (analitik.md) ve 12 aydan eski mesajlar silinir
 [triggers]

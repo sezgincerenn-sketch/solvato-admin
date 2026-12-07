@@ -2,7 +2,7 @@
 // eşitleme (sürüm, çakışma, sınır), silme (Apple iptali dahil), Apple bildirimleri, kişisel veri saklanmaması.
 import { beforeEach, describe, expect, it } from "vitest";
 import { DOC_LIMIT, TICKET_TTL, handle } from "../src/index";
-import { type Ctx, GOOGLE_ID, GOOGLE_REDIRECT, setup } from "./helpers";
+import { APPLE_WEB_ID, type Ctx, GOOGLE_ID, GOOGLE_REDIRECT, SITE, setup } from "./helpers";
 
 let c: Ctx;
 beforeEach(async () => {
@@ -249,6 +249,68 @@ describe("Hesabı silme", () => {
   });
 });
 
+describe("Sitedeki hesap silme sayfası", () => {
+  const webDelete = async (body: unknown, origin = SITE) => {
+    const res = await handle(
+      new Request(BASE + "/web/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify(body),
+      }),
+      c.env,
+      c.deps,
+    );
+    return { status: res.status, cors: res.headers.get("access-control-allow-origin"), body: await res.json() };
+  };
+
+  it("Google: belge doğrulanır, hesap ve bütün kayıtları silinir; ikinci kez 'hesap yok'", async () => {
+    await c.googleCode("g1", "web-google");
+    const r = await call("POST", "/auth/google", { code: "g1", codeVerifier: "v", redirectUri: GOOGLE_REDIRECT });
+    const s = (await call("POST", "/account", { ticket: r.body.ticket })).body.session;
+    await call("PUT", "/sync", { version: 0, doc: { format: 1 } }, s);
+    const d = await webDelete({ provider: "google", idToken: await c.googleIdToken("web-google") });
+    expect(d).toEqual({ status: 200, cors: SITE, body: { deleted: true } });
+    expect(count("users") + count("identities") + count("sessions") + count("docs")).toBe(0);
+    expect((await webDelete({ provider: "google", idToken: await c.googleIdToken("web-google") })).body).toEqual({ deleted: false });
+  });
+
+  it("Apple: Services ID alıcılı belge ve nonce; Apple'daki bağlantı da kaldırılır", async () => {
+    await appleAccount("web-apple");
+    const tok = await c.appleToken("web-apple", "n-web", { aud: APPLE_WEB_ID });
+    expect((await webDelete({ provider: "apple", idToken: tok, nonce: "baska" })).status).toBe(401);
+    expect(count("users")).toBe(1);
+    expect((await webDelete({ provider: "apple", idToken: tok, nonce: "n-web" })).body).toEqual({ deleted: true });
+    expect(count("users")).toBe(0);
+    expect(c.calls.some((x) => x.url.includes("/auth/revoke"))).toBe(true);
+  });
+
+  it("uygulamanın alıcısıyla (bundle) verilmiş Apple belgesi, başka alıcı ve bozuk belge reddedilir; kimse silinmez", async () => {
+    await appleAccount("u1");
+    expect((await webDelete({ provider: "apple", idToken: await c.appleToken("u1", "n"), nonce: "n" })).status).toBe(401);
+    expect((await webDelete({ provider: "google", idToken: await c.googleIdToken("u1", { aud: GOOGLE_ID }) })).status).toBe(401);
+    expect((await webDelete({ provider: "google", idToken: "a.b.c" })).status).toBe(401);
+    expect((await webDelete({ provider: "facebook", idToken: "x" })).status).toBe(400);
+    c.env.APPLE_WEB_SERVICES_ID = undefined;
+    const tok = await c.appleToken("u1", "n", { aud: APPLE_WEB_ID });
+    expect((await webDelete({ provider: "apple", idToken: tok, nonce: "n" })).status).toBe(401);
+    expect(count("users")).toBe(1);
+  });
+
+  it("CORS yalnız sitenin adresine; ön istek 204; diğer yollar CORS başlığı almaz", async () => {
+    const pre = await handle(
+      new Request(BASE + "/web/delete", { method: "OPTIONS", headers: { origin: SITE } }),
+      c.env,
+      c.deps,
+    );
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get("access-control-allow-methods")).toBe("POST");
+    const other = await webDelete({ provider: "google", idToken: "a.b.c" }, "https://kotu.example");
+    expect(other.cors).toBeNull();
+    const health = await handle(new Request(BASE + "/health", { headers: { origin: SITE } }), c.env, c.deps);
+    expect(health.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
+
 describe("Apple bildirimleri", () => {
   it("izin kaldırılınca oturumlar silinir, hesap kalır; Apple hesabı silinince her şey silinir", async () => {
     const s = await appleAccount("u1");
@@ -271,7 +333,7 @@ describe("Apple bildirimleri", () => {
 describe("Genel", () => {
   it("kurulum kontrolü: Apple anahtarı geçerli, değerler gösterilmez", async () => {
     const r = await call("GET", "/health");
-    expect(r.body).toEqual({ ticketKey: true, google: true, googleAndroid: true, apple: "ok" });
+    expect(r.body).toEqual({ ticketKey: true, google: true, googleAndroid: true, appleWeb: true, apple: "ok" });
     c.env.APPLE_PRIVATE_KEY = undefined;
     expect((await call("GET", "/health")).body.apple).toBe("missing");
     c.env.APPLE_PRIVATE_KEY = "bozuk";

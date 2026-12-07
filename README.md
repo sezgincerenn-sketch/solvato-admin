@@ -12,7 +12,8 @@ belgeyi yorumlamaz; birleştirme uygulamada). Kişisel veri yok: e-posta, ad, do
 yalnız özeti, Apple yenileme anahtarı şifreli.
 
 ```
-worker/src/index.ts      yollar: POST /auth/apple, /auth/google, /account, /apple/notifications; DELETE /account; GET/PUT /sync
+worker/src/index.ts      yollar: POST /auth/apple, /auth/google, /account, /apple/notifications; DELETE /account; GET/PUT /sync;
+                         POST /web/delete (sitedeki hesap silme sayfası; CORS yalnız SITE_ORIGIN'e)
 worker/src/providers.ts  Apple ve Google kimlik belgesi doğrulaması (iOS: Google kodu + PKCE; Android: Google kimlik
                          belgesi doğrudan, alıcısı web istemcisi), Apple kod değişimi ve iptal
 worker/src/crypto.ts     JWT (RS256/ES256), AES-GCM mühür, SHA-256
@@ -34,6 +35,13 @@ cd worker && npm install && npm test && npm run typecheck
    girişi 401 döner; `GET /health` `googleAndroid` ile gösterir.
 4. `npm run deploy` → adres `https://solvato.solfado.workers.dev` (29 Kasım 2026 kuruldu; D1 Doğu Avrupa, `eeur`); uygulamada `AccountConfig.serverBase`.
 5. Apple Developer › Sign in with Apple › sunucu bildirimleri adresi: `…/apple/notifications`.
+6. Sitedeki hesap silme sayfası (`solvato-ios` `site/`, Google Play'in istediği uygulama dışı silme yolu): tarayıcıda
+   Google ya da Apple ile giriş yapılır, kimlik belgesi `POST /web/delete`'e gider, o kimliğin hesabı varsa silinir.
+   - Google: sayfa `GOOGLE_WEB_CLIENT_ID`'yi kullanır; Google Cloud'da bu web istemcisinin "Yetkili JavaScript
+     kaynakları"na sitenin adresi (`SITE_ORIGIN`) eklenir.
+   - Apple: Apple Developer'da App ID'ye bağlı (aynı grupta, böylece kullanıcı kimliği uygulamadakiyle aynı) bir Services ID
+     açılır, Sign in with Apple'da alan adı ve dönüş adresi olarak silme sayfası girilir; kimliği `APPLE_WEB_SERVICES_ID`.
+     Boşken sayfada Apple düğmesi görünmez, sunucu 401 döner. `GET /health` `appleWeb` ile gösterir.
 
 ## Analitik ve admin paneli (1.1)
 

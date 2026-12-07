@@ -1,6 +1,7 @@
 // Solfado hesap sunucusu (solvato-ios docs/ozellikler/hesap.md, sözleşme hesap-api.md): Apple / Google ile giriş,
 // hesap açma (bilet) ve silme, ilerleme belgesinin eşitlenmesi. Belgenin içi yorumlanmaz, birleştirme uygulamada.
 // Anonim kullanım analitiği (analitik.md): POST /v1/events ve her gün 13 aydan eski kayıtların silinmesi (analytics.ts).
+// Sitedeki hesap silme sayfası (android.md "Hesap silme"): POST /web/delete, Google ya da Apple kimlik belgesiyle.
 // Bize yaz (kullanici-testi-revize-2.md): POST /v1/messages, 12 aydan eski mesajlar her gün silinir (messages.ts).
 // Kişisel veri yok: e-posta, ad, doğum yılı, IP saklanmaz ve günlüğe yazılmaz.
 import { cleanup, postEvents } from "./analytics";
@@ -13,6 +14,7 @@ import {
   appleRevoke,
   verifyApple,
   verifyAppleNotification,
+  verifyAppleWeb,
   verifyGoogle,
   verifyGoogleIdToken,
 } from "./providers";
@@ -163,6 +165,41 @@ async function deleteUser(env: Env, deps: Deps, user: string) {
   ]);
 }
 
+/** Sitedeki hesap silme sayfası: tarayıcıda Google ya da Apple ile alınan kimlik belgesi doğrulanır, o kimliğin hesabı
+ *  varsa silinir. Yanıt yalnız silinip silinmediği; hesap yoksa `deleted: false` (sayfa "hesap bulunamadı" der). */
+async function webDelete(req: Request, env: Env, deps: Deps) {
+  const b = await readJSON(req, 16 * 1024);
+  if (!b) return fail(400, "bad_request");
+  let p: Provider;
+  let sub: string | null;
+  if (b.provider === "google") {
+    p = "google";
+    sub = (await verifyGoogleIdToken(env, deps, str(b.idToken)))?.sub ?? null;
+  } else if (b.provider === "apple") {
+    p = "apple";
+    sub = await verifyAppleWeb(env, deps, str(b.idToken), str(b.nonce));
+  } else {
+    return fail(400, "bad_request");
+  }
+  if (!sub) return fail(401, "invalid_token");
+  const user = await findUser(env, p, sub);
+  if (user) await deleteUser(env, deps, user);
+  return json(200, { deleted: Boolean(user) });
+}
+
+/** Yalnız sitenin adresinden gelen tarayıcı isteğine izin (hesap silme sayfası); başka yollar CORS başlığı almaz */
+function cors(env: Env, req: Request, res: Response): Response {
+  const origin = req.headers.get("origin");
+  if (!env.SITE_ORIGIN || origin !== env.SITE_ORIGIN) return res;
+  const h = new Headers(res.headers);
+  h.set("access-control-allow-origin", origin);
+  h.set("access-control-allow-methods", "POST");
+  h.set("access-control-allow-headers", "content-type");
+  h.set("access-control-max-age", "86400");
+  h.set("vary", "origin");
+  return new Response(res.body, { status: res.status, headers: h });
+}
+
 async function getSync(env: Env, user: string) {
   const row = await env.DB.prepare("SELECT version, body FROM docs WHERE user_id = ?")
     .bind(user)
@@ -214,6 +251,15 @@ async function appleNotification(req: Request, env: Env, deps: Deps) {
 
 export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): Promise<Response> {
   const { pathname } = new URL(req.url);
+  if (pathname === "/web/delete") {
+    if (req.method === "OPTIONS") return cors(env, req, new Response(null, { status: 204 }));
+    return cors(env, req, await dispatch(req, env, deps));
+  }
+  return dispatch(req, env, deps);
+}
+
+async function dispatch(req: Request, env: Env, deps: Deps): Promise<Response> {
+  const { pathname } = new URL(req.url);
   const route = `${req.method} ${pathname}`;
 
   // İstek sınırı: IP ile (anahtar saklanmaz, günlüğe yazılmaz). Kullanım verisi bu sınıra sayılmaz (okul Wi-Fi'si gibi
@@ -244,12 +290,15 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
         return await postEvents(req, env, deps);
       case "POST /v1/messages":
         return await postMessage(req, env, deps);
+      case "POST /web/delete":
+        return await webDelete(req, env, deps);
       case "GET /health":
         // Kurulum kontrolü: sırlar var mı, Apple anahtarı geçerli mi (değerler gösterilmez)
         return json(200, {
           ticketKey: Boolean(env.TICKET_KEY),
           google: Boolean(env.GOOGLE_CLIENT_ID),
           googleAndroid: Boolean(env.GOOGLE_WEB_CLIENT_ID),
+          appleWeb: Boolean(env.APPLE_WEB_SERVICES_ID),
           apple: await appleKeyStatus(env, deps),
         });
     }

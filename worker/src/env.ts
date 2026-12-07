@@ -22,6 +22,10 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   /** Android girişi: Google Cloud'daki web istemcisinin kimliği (gizli değil; Android'in kimlik belgesinin alıcısı) */
   GOOGLE_WEB_CLIENT_ID?: string;
+  /** Sitedeki hesap silme sayfası: Apple ile web girişinin Services ID'si (gizli değil). Boşken sayfada Apple kapalı. */
+  APPLE_WEB_SERVICES_ID?: string;
+  /** Hesap silme sayfasının adres kökü (CORS), ör. "https://sezgincerenn-sketch.github.io" */
+  SITE_ORIGIN?: string;
   /** Sırlar */
   TICKET_KEY: string;
   APPLE_TEAM_ID?: string;
