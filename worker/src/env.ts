@@ -20,6 +20,8 @@ export interface Env {
   MSG_RATE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   APPLE_BUNDLE_ID: string;
   GOOGLE_CLIENT_ID?: string;
+  /** Android girişi: Google Cloud'daki web istemcisinin kimliği (gizli değil; Android'in kimlik belgesinin alıcısı) */
+  GOOGLE_WEB_CLIENT_ID?: string;
   /** Sırlar */
   TICKET_KEY: string;
   APPLE_TEAM_ID?: string;

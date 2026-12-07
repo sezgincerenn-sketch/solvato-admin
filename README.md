@@ -13,7 +13,8 @@ yalnız özeti, Apple yenileme anahtarı şifreli.
 
 ```
 worker/src/index.ts      yollar: POST /auth/apple, /auth/google, /account, /apple/notifications; DELETE /account; GET/PUT /sync
-worker/src/providers.ts  Apple ve Google kimlik belgesi doğrulaması, Apple kod değişimi ve iptal
+worker/src/providers.ts  Apple ve Google kimlik belgesi doğrulaması (iOS: Google kodu + PKCE; Android: Google kimlik
+                         belgesi doğrudan, alıcısı web istemcisi), Apple kod değişimi ve iptal
 worker/src/crypto.ts     JWT (RS256/ES256), AES-GCM mühür, SHA-256
 worker/migrations/       D1 şeması
 worker/test/             testler (D1 yerine node:sqlite, sahte Apple/Google)
@@ -28,7 +29,9 @@ cd worker && npm install && npm test && npm run typecheck
 1. `npx wrangler d1 create solvato` → çıkan `database_id` `wrangler.toml`'a.
 2. `npm run db:migrate`
 3. Sırlar (`npx wrangler secret put AD`): `TICKET_KEY` (32 rastgele bayt, base64url), `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
-   `APPLE_PRIVATE_KEY` (.p8 dosyasının içi). `GOOGLE_CLIENT_ID` `wrangler.toml`'da (gizli değil).
+   `APPLE_PRIVATE_KEY` (.p8 dosyasının içi). `GOOGLE_CLIENT_ID` (iOS istemcisi) ve `GOOGLE_WEB_CLIENT_ID` (Android
+   girişinin alıcısı, Google Cloud'daki web istemcisi) `wrangler.toml`'da (gizli değil). Web istemcisi boşken Android
+   girişi 401 döner; `GET /health` `googleAndroid` ile gösterir.
 4. `npm run deploy` → adres `https://solvato.solfado.workers.dev` (29 Kasım 2026 kuruldu; D1 Doğu Avrupa, `eeur`); uygulamada `AccountConfig.serverBase`.
 5. Apple Developer › Sign in with Apple › sunucu bildirimleri adresi: `…/apple/notifications`.
 
@@ -72,6 +75,7 @@ worker/src/messages.ts    POST /v1/messages: message (1–1000 karakter), email 
 worker/src/panel.ts       GET /api/messages, POST /api/messages/:id/read ({read}), DELETE /api/messages/:id
                           (değiştirenler `x-panel: 1` başlığı ister)
 worker/migrations/0003_mesajlar.sql   messages (id, created_at, message, email, app, ios, form, read)
+worker/migrations/0004_mesaj_platform.sql   messages.platform (ios / android; eskiler ios). Android `ios` alanında Android sürümünü gönderir
 ```
 
 Kurulum: `npm run db:migrate`, `npm run deploy`, `npm run deploy:panel` (29 Kasım 2026 yapıldı).

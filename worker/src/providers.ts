@@ -1,6 +1,6 @@
 // Apple ve Google kimlik doğrulaması (hesap-api.md "Giriş"). Kimlik belgesi sağlayıcının yayımladığı anahtarlarla
-// doğrulanır; Apple'da kod yenileme anahtarıyla değiştirilir (hesap silinince bağlantıyı kaldırmak için), Google'da kod
-// kimlik belgesiyle. Yalnız kullanıcı kimliği (sub) alınır; e-posta ve ad okunmaz, saklanmaz.
+// doğrulanır; Apple'da kod yenileme anahtarıyla değiştirilir (hesap silinince bağlantıyı kaldırmak için), Google'da
+// iOS kodu kimlik belgesiyle değiştirir, Android belgeyi doğrudan gönderir. Yalnız kullanıcı kimliği (sub) alınır; e-posta ve ad okunmaz, saklanmaz.
 import { type Claims, type JWK, sha256Hex, signES256, verifyRS256 } from "./crypto";
 import type { Deps, Env } from "./env";
 
@@ -157,6 +157,20 @@ export async function verifyGoogle(
   const body = (await res.json()) as { id_token?: string };
   if (!body.id_token) return null;
   const c = await verify(deps, body.id_token, GOOGLE_KEYS, GOOGLE_ISS, env.GOOGLE_CLIENT_ID);
+  if (!c?.sub) return null;
+  const given = typeof c.given_name === "string" ? c.given_name.trim().slice(0, 40) : "";
+  return given ? { sub: c.sub, name: given } : { sub: c.sub };
+}
+
+/** Android (Credential Manager): uygulama Google'dan doğrudan kimlik belgesi alır; alıcısı web istemcisinin kimliği
+ *  (android.md "Hesap"). Belge Google'ın anahtarlarıyla doğrulanır; kod değişimi yok. Dönüş iOS'takiyle aynı. */
+export async function verifyGoogleIdToken(
+  env: Env,
+  deps: Deps,
+  idToken: string,
+): Promise<{ sub: string; name?: string } | null> {
+  if (!env.GOOGLE_WEB_CLIENT_ID || !idToken) return null;
+  const c = await verify(deps, idToken, GOOGLE_KEYS, GOOGLE_ISS, env.GOOGLE_WEB_CLIENT_ID);
   if (!c?.sub) return null;
   const given = typeof c.given_name === "string" ? c.given_name.trim().slice(0, 40) : "";
   return given ? { sub: c.sub, name: given } : { sub: c.sub };

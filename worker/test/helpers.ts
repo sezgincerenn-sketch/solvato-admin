@@ -13,7 +13,7 @@ type DatabaseSync = InstanceType<typeof DatabaseSync>;
 export function memoryDB(): DB & { raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec("PRAGMA foreign_keys = ON");
-  for (const f of ["0001_hesap.sql", "0002_analitik.sql", "0003_mesajlar.sql"]) {
+  for (const f of ["0001_hesap.sql", "0002_analitik.sql", "0003_mesajlar.sql", "0004_mesaj_platform.sql"]) {
     raw.exec(readFileSync(new URL("../migrations/" + f, import.meta.url), "utf8"));
   }
   const stmt = (sql: string, values: unknown[] = []): Stmt => ({
@@ -69,6 +69,8 @@ async function p8(): Promise<string> {
 }
 
 export const GOOGLE_ID = "123-abc.apps.googleusercontent.com";
+/** Android girişinin alıcısı: web istemcisi */
+export const GOOGLE_WEB_ID = "456-web.apps.googleusercontent.com";
 export const GOOGLE_REDIRECT = "com.googleusercontent.apps.123-abc:/oauth2redirect";
 
 export async function setup() {
@@ -107,6 +109,7 @@ export async function setup() {
     DB: db,
     APPLE_BUNDLE_ID: "com.solvato.app",
     GOOGLE_CLIENT_ID: GOOGLE_ID,
+    GOOGLE_WEB_CLIENT_ID: GOOGLE_WEB_ID,
     TICKET_KEY: b64url(crypto.getRandomValues(new Uint8Array(32))),
     APPLE_TEAM_ID: "TEAM123",
     APPLE_KEY_ID: "KEY123",
@@ -158,6 +161,18 @@ export async function setup() {
           ...over,
         }),
       );
+    },
+    /** Android'in Credential Manager'dan aldığı kimlik belgesi (alıcı web istemcisi, azp Android istemcisi) */
+    async googleIdToken(sub: string, over: Record<string, unknown> = {}) {
+      return google.sign({
+        iss: "https://accounts.google.com",
+        aud: GOOGLE_WEB_ID,
+        azp: "789-android.apps.googleusercontent.com",
+        sub,
+        iat: sec(),
+        exp: sec() + 3600,
+        ...over,
+      });
     },
     signWithAppleKey: apple.sign,
   };

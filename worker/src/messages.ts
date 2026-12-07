@@ -14,7 +14,7 @@ const BODY_LIMIT = 16 * 1024;
 /** Saklama: 12 ay */
 export const MESSAGE_RETENTION_DAYS = 365;
 
-const FIELDS = new Set(["message", "email", "app", "ios", "form"]);
+const FIELDS = new Set(["message", "email", "app", "ios", "form", "platform"]);
 // Kontrol karakteri yok (satır sonu ve sekme mesajda serbest)
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const CONTROL_ALL = /[\u0000-\u001F\u007F]/;
@@ -25,6 +25,8 @@ export interface NewMessage {
   app: string;
   ios: string;
   form: "phone" | "tablet";
+  /** Yoksa iOS (iOS uygulaması alanı göndermez) */
+  platform: "ios" | "android";
 }
 
 /** Karakter sayısı uygulamadaki gibi (Swift `count`: harf öbeği; emoji bir sayılır) */
@@ -61,7 +63,9 @@ export function validate(b: unknown): NewMessage | null {
   const ios = short(o.ios);
   if (!app || !ios) return null;
   if (o.form !== "phone" && o.form !== "tablet") return null;
-  return { message, email, app, ios, form: o.form };
+  const platform = o.platform === undefined ? "ios" : o.platform;
+  if (platform !== "ios" && platform !== "android") return null;
+  return { message, email, app, ios, form: o.form, platform };
 }
 
 const json = (status: number, body: unknown) =>
@@ -81,8 +85,8 @@ export async function postMessage(req: Request, env: Env, deps: Deps): Promise<R
   }
   const m = validate(body);
   if (!m) return json(400, { error: "bad_request" });
-  await env.DB.prepare("INSERT INTO messages (created_at, message, email, app, ios, form) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(deps.now(), m.message, m.email, m.app, m.ios, m.form)
+  await env.DB.prepare("INSERT INTO messages (created_at, message, email, app, ios, form, platform) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(deps.now(), m.message, m.email, m.app, m.ios, m.form, m.platform)
     .run();
   return json(201, {});
 }
@@ -105,7 +109,7 @@ export interface MessageRow extends NewMessage {
 /** En yeni önce; en çok 500 */
 export async function listMessages(db: DB): Promise<MessageRow[]> {
   const r = await db
-    .prepare("SELECT id, created_at, message, email, app, ios, form, read FROM messages ORDER BY created_at DESC, id DESC LIMIT 500")
+    .prepare("SELECT id, created_at, message, email, app, ios, form, platform, read FROM messages ORDER BY created_at DESC, id DESC LIMIT 500")
     .all<MessageRow>();
   return r.results;
 }

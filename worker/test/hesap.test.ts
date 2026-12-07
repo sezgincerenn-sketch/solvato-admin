@@ -2,7 +2,7 @@
 // eşitleme (sürüm, çakışma, sınır), silme (Apple iptali dahil), Apple bildirimleri, kişisel veri saklanmaması.
 import { beforeEach, describe, expect, it } from "vitest";
 import { DOC_LIMIT, TICKET_TTL, handle } from "../src/index";
-import { type Ctx, GOOGLE_REDIRECT, setup } from "./helpers";
+import { type Ctx, GOOGLE_ID, GOOGLE_REDIRECT, setup } from "./helpers";
 
 let c: Ctx;
 beforeEach(async () => {
@@ -154,6 +154,40 @@ describe("Google ile giriş", () => {
   });
 });
 
+describe("Google ile giriş (Android)", () => {
+  it("kimlik belgesi doğrudan doğrulanır, kod değişimi yok; yeni hesap, sonra var olan hesap", async () => {
+    const r = await call("POST", "/auth/google", { idToken: await c.googleIdToken("android-sub-1") });
+    expect(r.body.ticket).toBeTruthy();
+    expect(c.calls.some((x) => x.url.includes("oauth2.googleapis.com/token"))).toBe(false);
+    expect((await call("POST", "/account", { ticket: r.body.ticket })).status).toBe(201);
+    const again = await call("POST", "/auth/google", { idToken: await c.googleIdToken("android-sub-1") });
+    expect(again.body.session).toBeTruthy();
+  });
+
+  it("aynı Google hesabı iPhone ve Android'de aynı hesaba girer", async () => {
+    await c.googleCode("g-ios", "ortak-google");
+    const r = await call("POST", "/auth/google", { code: "g-ios", codeVerifier: "v", redirectUri: GOOGLE_REDIRECT });
+    await call("POST", "/account", { ticket: r.body.ticket });
+    const a = await call("POST", "/auth/google", { idToken: await c.googleIdToken("ortak-google") });
+    expect(a.body.session).toBeTruthy();
+  });
+
+  it("başka alıcı, süresi geçmiş, imzasız ya da boş belge reddedilir; web istemcisi ayarlı değilse kapalı", async () => {
+    expect((await call("POST", "/auth/google", { idToken: await c.googleIdToken("s", { aud: GOOGLE_ID }) })).status).toBe(401);
+    expect((await call("POST", "/auth/google", { idToken: await c.googleIdToken("s", { exp: 1 }) })).status).toBe(401);
+    expect((await call("POST", "/auth/google", { idToken: "a.b.c" })).status).toBe(401);
+    expect((await call("POST", "/auth/google", { idToken: "" })).status).toBe(401);
+    c.env.GOOGLE_WEB_CLIENT_ID = undefined;
+    expect((await call("POST", "/auth/google", { idToken: await c.googleIdToken("s") })).status).toBe(401);
+  });
+
+  it("ilk ad yalnız yeni kimliğin yanıtında", async () => {
+    const r = await call("POST", "/auth/google", { idToken: await c.googleIdToken("ad-a", { given_name: "Ada", family_name: "Lovelace" }) });
+    expect(r.body.name).toBe("Ada");
+    expect(JSON.stringify(r.body)).not.toContain("Lovelace");
+  });
+});
+
 describe("Eşitleme", () => {
   const doc = (n: number) => ({ format: 1, epoch: 0, devices: { a: { totalPoints: n } }, settings: {}, daily: {} });
 
@@ -237,7 +271,7 @@ describe("Apple bildirimleri", () => {
 describe("Genel", () => {
   it("kurulum kontrolü: Apple anahtarı geçerli, değerler gösterilmez", async () => {
     const r = await call("GET", "/health");
-    expect(r.body).toEqual({ ticketKey: true, google: true, apple: "ok" });
+    expect(r.body).toEqual({ ticketKey: true, google: true, googleAndroid: true, apple: "ok" });
     c.env.APPLE_PRIVATE_KEY = undefined;
     expect((await call("GET", "/health")).body.apple).toBe("missing");
     c.env.APPLE_PRIVATE_KEY = "bozuk";

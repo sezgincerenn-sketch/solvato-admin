@@ -78,7 +78,9 @@ export async function handlePanel(req: Request, env: PanelEnv, deps: Deps = defa
     const form: Range["form"] = formParam === "phone" || formParam === "tablet" ? formParam : "all";
     const today = dayOf(Math.floor(deps.now() / 1000));
     const from = dayOf(Math.floor(deps.now() / 1000) - (days - 1) * 86400);
-    const body = await summary(env.DB, { from, to: today, form });
+    const platformParam = url.searchParams.get("platform");
+    const platform: NonNullable<Range["platform"]> = platformParam === "ios" || platformParam === "android" ? platformParam : "all";
+    const body = await summary(env.DB, { from, to: today, form, platform });
     return new Response(JSON.stringify(body), { headers: { ...headers, "content-type": "application/json; charset=utf-8" } });
   }
   if (url.pathname === "/api/messages" && req.method === "GET") {

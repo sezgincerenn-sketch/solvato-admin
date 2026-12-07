@@ -175,6 +175,22 @@ describe("Panel sayıları", () => {
     expect(ipad.funnel.installs).toBe(1);
     expect(ipad.topics[0].rounds).toBe(1);
   });
+
+  it("platform süzgeci ve işletim sistemi sürümü (iOS / Android)", async () => {
+    const t = sec();
+    await post([event({ name: "open", props: { ios: "18.2", theme: "dark" } })]);
+    await post([event({ device: DEV2, platform: "android", name: "open", props: { ios: "15", theme: "light" } })]);
+    const range = { from: dayOf(t - 6 * 86400), to: dayOf(t), form: "all" as const };
+    const s = await summary(c.env.DB, range);
+    expect(s.device.platforms).toEqual({ ios: 1, android: 1 });
+    expect(s.device.os).toEqual(expect.arrayContaining([{ value: "iOS 18.2", n: 1 }, { value: "Android 15", n: 1 }]));
+    const android = await summary(c.env.DB, { ...range, platform: "android" });
+    expect(android.device.platforms).toEqual({ android: 1 });
+    expect(android.device.os).toEqual([{ value: "Android 15", n: 1 }]);
+    expect(android.device.theme).toEqual([{ value: "light", n: 1 }]);
+    const ios = await summary(c.env.DB, { ...range, platform: "ios" });
+    expect(ios.daily[6].dau).toBe(1);
+  });
 });
 
 describe("Panel: ünvanlar", () => {

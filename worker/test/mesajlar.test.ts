@@ -44,9 +44,19 @@ describe("POST /v1/messages", () => {
         ios: "26.1",
         form: "phone",
         read: 0,
+        platform: "ios",
       },
     ]);
     expect(JSON.stringify(rows())).not.toContain("203.0.113.9");
+  });
+
+  it("Android'den gelen mesaj platformuyla kaydedilir; alan yoksa iOS", async () => {
+    expect(await post({ ...good, ios: "15", platform: "android" })).toBe(201);
+    expect(await post(good)).toBe(201);
+    expect(rows().map((r) => [r.platform, r.ios])).toEqual([
+      ["android", "15"],
+      ["ios", "26.1"],
+    ]);
   });
 
   it("e-posta isteğe bağlı: yok ya da boşsa null", async () => {
@@ -75,6 +85,7 @@ describe("POST /v1/messages", () => {
       { ...good, email: "a @b.com" },
       { ...good, email: "a@" + "b".repeat(253) },
       { ...good, form: "watch" },
+      { ...good, platform: "web" },
       { ...good, app: "" },
       { ...good, ios: "x".repeat(33) },
       { ...good, device: "8F4E2C1A-1B2C-4D5E-8F90-123456789ABC" },
@@ -170,7 +181,7 @@ describe("Panel: Mesajlar", () => {
       ["ikinci", null, 0],
       ["birinci", "veli@ornek.com", 0],
     ]);
-    expect(Object.keys(l[0]).sort()).toEqual(["app", "created_at", "email", "form", "id", "ios", "message", "read"]);
+    expect(Object.keys(l[0]).sort()).toEqual(["app", "created_at", "email", "form", "id", "ios", "message", "platform", "read"]);
 
     const first = l[1].id;
     expect((await call("POST", `/api/messages/${first}/read`, { body: { read: true } })).status).toBe(204);

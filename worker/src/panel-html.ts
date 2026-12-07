@@ -73,13 +73,16 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-
     <button data-v="7">7 gün</button><button data-v="30">30 gün</button><button data-v="90">90 gün</button>
   </div>
   <div class="seg" id="form" role="group" aria-label="Cihaz">
-    <button data-v="all">Hepsi</button><button data-v="phone">iPhone</button><button data-v="tablet">iPad</button>
+    <button data-v="all">Hepsi</button><button data-v="phone">Telefon</button><button data-v="tablet">Tablet</button>
+  </div>
+  <div class="seg" id="platform" role="group" aria-label="Platform">
+    <button data-v="all">Hepsi</button><button data-v="ios">iOS</button><button data-v="android">Android</button>
   </div>
 </div>
 <div id="out"><p class="note">Yükleniyor…</p></div>
 </main>
 <script>
-const state = { days: "30", form: "all" };
+const state = { days: "30", form: "all", platform: "all" };
 const esc = (s) => String(s ?? "—").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = (a, b) => (b ? "%" + Math.round((100 * a) / b) : "—");
 const dur = (s) => (s >= 60 ? Math.round(s / 60) + " dk" : Math.round(s) + " sn");
@@ -93,7 +96,8 @@ const LABELS = {
   theme: { system: "Sistem", dark: "Koyu", light: "Açık" },
   bool: { true: "Açık", false: "Kapalı", 1: "Açık", 0: "Kapalı" },
   lang: { tr: "Türkçe", other: "Diğer" },
-  form: { phone: "iPhone", tablet: "iPad" },
+  form: { phone: "Telefon", tablet: "Tablet" },
+  platform: { ios: "iOS", android: "Android" },
 };
 const lab = (group, v) => LABELS[group]?.[v] ?? v;
 
@@ -185,17 +189,18 @@ function render(s) {
       "<h3>En çok açılan dersler</h3>" + bars(s.lessons.map((l) => ({ label: l.lesson, n: l.n }))) + "</div></div></section>" +
     ranksSection(s.ranks) +
     '<section><h2>Cihaz ve sürüm</h2><div class="grid2">' +
-      "<div><h3>iPhone / iPad</h3>" + bars(Object.entries(s.device.forms).map(([k, n]) => ({ label: lab("form", k), n })), devTotal) +
-      "<h3>Uygulama sürümü</h3>" + bars(dist(s.device.versions, "x")) + "<h3>iOS sürümü</h3>" + bars(dist(s.device.ios, "x")) + "</div>" +
+      "<div><h3>iOS / Android</h3>" + bars(Object.entries(s.device.platforms || {}).map(([k, n]) => ({ label: lab("platform", k), n })), devTotal) +
+      "<h3>Telefon / Tablet</h3>" + bars(Object.entries(s.device.forms).map(([k, n]) => ({ label: lab("form", k), n })), devTotal) +
+      "<h3>Uygulama sürümü</h3>" + bars(dist(s.device.versions, "x")) + "<h3>İşletim sistemi sürümü</h3>" + bars(dist(s.device.os, "x")) + "</div>" +
       "<div><h3>Tema</h3>" + bars(dist(s.device.theme, "theme")) + "<h3>Büyük yazı</h3>" + bars(dist(s.device.largeText, "bool")) +
       "<h3>VoiceOver</h3>" + bars(dist(s.device.voiceOver, "bool")) + "<h3>Dil</h3>" + bars(dist(s.device.lang, "lang")) + "</div></div>" +
       '<p class="note">Ayrıntılar her cihazın aralıktaki son açılışından. Tek cihazın olayları gösterilmez.</p></section>';
 }
 
 async function load() {
-  for (const id of ["days", "form"]) document.querySelectorAll("#" + id + " button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state[id])));
+  for (const id of ["days", "form", "platform"]) document.querySelectorAll("#" + id + " button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state[id])));
   try {
-    const r = await fetch("api/summary?days=" + state.days + "&form=" + state.form, { credentials: "same-origin" });
+    const r = await fetch("api/summary?days=" + state.days + "&form=" + state.form + "&platform=" + state.platform, { credentials: "same-origin" });
     if (!r.ok) throw new Error(r.status);
     render(await r.json());
   } catch (e) {
@@ -203,7 +208,8 @@ async function load() {
   }
 }
 // Bize yaz mesajları
-const FORM = { phone: "iPhone", tablet: "iPad" };
+const FORM = { phone: "Telefon", tablet: "Tablet" };
+const OS = { ios: "iOS", android: "Android" };
 const when = (ms) => new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 function renderMessages(list) {
   const unread = list.filter((m) => !m.read).length;
@@ -212,7 +218,7 @@ function renderMessages(list) {
     '<div class="msgs">' + list.map((m) =>
       '<article class="msg' + (m.read ? "" : " new") + '" data-id="' + m.id + '"><div class="meta"><b>' + esc(when(m.created_at)) + "</b>" +
       "<span>" + (m.email ? '<a href="mailto:' + esc(m.email) + '">' + esc(m.email) + "</a>" : "E-posta yok") + "</span>" +
-      "<span>Sürüm " + esc(m.app) + " · iOS " + esc(m.ios) + "</span><span>" + esc(FORM[m.form] || m.form) + "</span></div>" +
+      "<span>Sürüm " + esc(m.app) + " · " + (OS[m.platform] || "iOS") + " " + esc(m.ios) + "</span><span>" + esc(FORM[m.form] || m.form) + "</span></div>" +
       "<p>" + esc(m.message) + "</p>" +
       '<div class="actions"><button data-act="read" data-read="' + (m.read ? "0" : "1") + '">' + (m.read ? "Okunmadı yap" : "Okundu") + "</button>" +
       '<button class="del" data-act="del">Sil</button></div></article>').join("") + "</div>";
@@ -240,7 +246,7 @@ document.getElementById("msgs").addEventListener("click", async (e) => {
 });
 loadMessages();
 
-for (const id of ["days", "form"]) {
+for (const id of ["days", "form", "platform"]) {
   document.getElementById(id).addEventListener("click", (e) => {
     const v = e.target.dataset && e.target.dataset.v;
     if (v) { state[id] = v; load(); }

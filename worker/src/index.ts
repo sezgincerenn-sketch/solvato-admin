@@ -14,6 +14,7 @@ import {
   verifyApple,
   verifyAppleNotification,
   verifyGoogle,
+  verifyGoogleIdToken,
 } from "./providers";
 
 /** Belge en çok 512 KB */
@@ -114,7 +115,10 @@ async function authApple(req: Request, env: Env, deps: Deps) {
 async function authGoogle(req: Request, env: Env, deps: Deps) {
   const b = await readJSON(req, 16 * 1024);
   if (!b) return fail(400, "bad_request");
-  const g = await verifyGoogle(env, deps, str(b.code), str(b.codeVerifier), str(b.redirectUri));
+  // Android kimlik belgesini doğrudan gönderir; iOS kod + PKCE
+  const g = b.idToken !== undefined
+    ? await verifyGoogleIdToken(env, deps, str(b.idToken))
+    : await verifyGoogle(env, deps, str(b.code), str(b.codeVerifier), str(b.redirectUri));
   if (!g) return fail(401, "invalid_token");
   return signedIn(env, deps, "google", g.sub, undefined, g.name);
 }
@@ -245,6 +249,7 @@ export async function handle(req: Request, env: Env, deps: Deps = defaultDeps): 
         return json(200, {
           ticketKey: Boolean(env.TICKET_KEY),
           google: Boolean(env.GOOGLE_CLIENT_ID),
+          googleAndroid: Boolean(env.GOOGLE_WEB_CLIENT_ID),
           apple: await appleKeyStatus(env, deps),
         });
     }

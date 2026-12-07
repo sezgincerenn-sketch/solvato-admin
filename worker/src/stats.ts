@@ -1,5 +1,5 @@
 // Admin panelinin sayıları (solvato-ios docs/ozellikler/analitik.md "Admin paneli"): günlük kullanım, huni, konu ve
-// seviye, ünvanlar (panel-unvan.md), cihaz ve sürüm. Tarih aralığı ve cihaz türü süzgeci; tek cihazın olay listesi hiçbir sorguda yok (yalnız
+// seviye, ünvanlar (panel-unvan.md), cihaz ve sürüm. Tarih aralığı, cihaz türü ve platform (iOS / Android) süzgeci; tek cihazın olay listesi hiçbir sorguda yok (yalnız
 // toplamlar). Günler Türkiye saatiyle (analytics.ts dayOf).
 import type { DB } from "./env";
 
@@ -9,6 +9,8 @@ export interface Range {
   to: string;
   /** Cihaz türü süzgeci */
   form: "all" | "phone" | "tablet";
+  /** Platform süzgeci (yoksa hepsi) */
+  platform?: "all" | "ios" | "android";
 }
 
 /** Tanıtım adımları panelde bu sırayla */
@@ -40,7 +42,9 @@ async function all<T>(db: DB, sql: string, ...args: unknown[]): Promise<T[]> {
 
 export async function summary(db: DB, r: Range) {
   // Süzgeç: form sütunu (tablo takma adı ile)
-  const f = (t: string) => (r.form === "all" ? "1" : `${t}.form = '${r.form}'`);
+  const pl = r.platform ?? "all";
+  const f = (t: string) =>
+    [r.form === "all" ? "1" : `${t}.form = '${r.form}'`, pl === "all" ? "1" : `${t}.platform = '${pl}'`].join(" AND ");
   const ev = (name: string) => `e.name = '${name}' AND e.day BETWEEN ?1 AND ?2 AND ${f("e")}`;
   const p = (k: string) => `json_extract(e.props, '$.${k}')`;
   const range = [r.from, r.to];
@@ -150,7 +154,12 @@ export async function summary(db: DB, r: Range) {
     `SELECT a.form, COUNT(DISTINCT a.device) AS n FROM an_days a WHERE a.day BETWEEN ?1 AND ?2 AND ${f("a")} GROUP BY a.form`,
     ...range,
   );
-  const lastOpen = `SELECT e.device, e.version, e.props, MAX(e.at) FROM an_events e WHERE ${ev("open")} GROUP BY e.device`;
+  const platforms = await all<{ platform: string; n: number }>(
+    db,
+    `SELECT a.platform, COUNT(DISTINCT a.device) AS n FROM an_days a WHERE a.day BETWEEN ?1 AND ?2 AND ${f("a")} GROUP BY a.platform`,
+    ...range,
+  );
+  const lastOpen = `SELECT e.device, e.version, e.platform, e.props, MAX(e.at) FROM an_events e WHERE ${ev("open")} GROUP BY e.device`;
   const dist = (expr: string) =>
     all<{ value: string | number | null; n: number }>(
       db,
@@ -159,8 +168,10 @@ export async function summary(db: DB, r: Range) {
     );
   const device = {
     forms: Object.fromEntries(forms.map((x) => [x.form, x.n])),
+    platforms: Object.fromEntries(platforms.map((x) => [x.platform, x.n])),
     versions: await dist("e.version"),
-    ios: await dist(`${p("ios")}`),
+    // İşletim sistemi sürümü: "iOS 18.2" / "Android 15" (Android de sürümü `ios` alanında gönderir)
+    os: await dist(`(CASE e.platform WHEN 'android' THEN 'Android ' ELSE 'iOS ' END) || ${p("ios")}`),
     theme: await dist(`${p("theme")}`),
     largeText: await dist(`${p("largeText")}`),
     voiceOver: await dist(`${p("voiceOver")}`),
