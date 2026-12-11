@@ -15,8 +15,8 @@ enabled = false
 APPLE_BUNDLE_ID = "com.solvato.app"
 # Google Cloud Console'daki iOS istemcisinin kimliği (gizli değil)
 GOOGLE_CLIENT_ID = "874226265896-9s7gfduaiv1bo0kbo25q0pd30hq1aqoe.apps.googleusercontent.com"
-# Android girişi: aynı projedeki web istemcisinin kimliği (gizli değil). Boşken Android ile giriş kapalı.
-# GOOGLE_WEB_CLIENT_ID = ""
+# Android girişi ve sitedeki hesap silme: aynı projedeki web istemcisinin kimliği (gizli değil; Ceren, 11 Aralık)
+GOOGLE_WEB_CLIENT_ID = "874226265896-8cpsp0rcn1822uo7nbm0466lh79dms2i.apps.googleusercontent.com"
 # Sitedeki hesap silme sayfası: Apple Services ID (gizli değil; boşken sayfada Apple ile silme kapalı) ve sitenin adresi
 # APPLE_WEB_SERVICES_ID = ""
 SITE_ORIGIN = "https://sezgincerenn-sketch.github.io"
