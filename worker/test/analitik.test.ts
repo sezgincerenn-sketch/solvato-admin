@@ -159,6 +159,8 @@ describe("Panel sayıları", () => {
     const s = await summary(c.env.DB, { from: dayOf(t - 6 * 86400), to: today, form: "all" });
     expect(s.daily).toHaveLength(7);
     expect(s.daily[6]).toMatchObject({ day: today, dau: 2, wau: 2, installs: 2 });
+    expect(s.weekly.at(-1)).toMatchObject({ active: 2, installs: 2 });
+    expect(s.weekly.reduce((n, w) => n + w.installs, 0)).toBe(2);
     expect(s.funnel.installs).toBe(2);
     expect(s.funnel.steps.find((x) => x.step === "intro")?.n).toBe(2);
     expect(s.funnel.steps.find((x) => x.step === "done")?.n).toBe(1);
@@ -287,6 +289,9 @@ describe("Panel girişi (Cloudflare Access)", () => {
     const api = await a.get("/api/summary?days=7&form=tablet", await a.sign(a.claims()));
     expect(api.status).toBe(200);
     expect(((await api.json()) as { range: { form: string } }).range.form).toBe("tablet");
+    const year = (await (await a.get("/api/summary?days=365", await a.sign(a.claims()))).json()) as { daily: unknown[]; weekly: unknown[] };
+    expect(year.daily).toHaveLength(365);
+    expect(year.weekly.length).toBeGreaterThanOrEqual(53);
   });
 
   it("Access ayarı yoksa kimse giremez", async () => {

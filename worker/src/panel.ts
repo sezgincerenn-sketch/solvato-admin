@@ -73,7 +73,7 @@ export async function handlePanel(req: Request, env: PanelEnv, deps: Deps = defa
     });
   }
   if (req.method === "GET" && url.pathname === "/api/summary") {
-    const days = [7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
+    const days = [7, 30, 90, 365].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
     const formParam = url.searchParams.get("form");
     const form: Range["form"] = formParam === "phone" || formParam === "tablet" ? formParam : "all";
     const today = dayOf(Math.floor(deps.now() / 1000));

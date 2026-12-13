@@ -66,6 +66,24 @@ export async function summary(db: DB, r: Range) {
     `SELECT AVG(a.study_sec) AS avg FROM an_days a WHERE a.day BETWEEN ?1 AND ?2 AND ${f("a")}`,
     ...range,
   );
+  // Haftalık aktif: her takvim haftasında (pazartesi–pazar) en az bir gün açan cihaz; ilk ve son hafta aralıkla kesilir
+  const weekOf = (col: string) => `date(${col}, '-' || ((CAST(strftime('%w', ${col}) AS INTEGER) + 6) % 7) || ' day')`;
+  const weeklyRows = await all<{ week: string; active: number; installs: number }>(
+    db,
+    `SELECT ${weekOf("a.day")} AS week, COUNT(DISTINCT a.device) AS active,
+       (SELECT COUNT(*) FROM an_devices v WHERE ${weekOf("v.first_day")} = ${weekOf("a.day")}
+          AND v.first_day BETWEEN ?1 AND ?2 AND ${f("v")}) AS installs
+     FROM an_days a WHERE a.day BETWEEN ?1 AND ?2 AND ${f("a")} GROUP BY week ORDER BY week`,
+    ...range,
+  );
+  // Verisi olmayan haftalar da 0 ile görünsün (grafikte boşluklar gerçek boşluk)
+  const weekly: { week: string; active: number; installs: number }[] = [];
+  const start = new Date(r.from + "T00:00:00Z");
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  for (const d = start; d.toISOString().slice(0, 10) <= r.to; d.setUTCDate(d.getUTCDate() + 7)) {
+    const week = d.toISOString().slice(0, 10);
+    weekly.push(weeklyRows.find((x) => x.week === week) ?? { week, active: 0, installs: 0 });
+  }
   const returns = (n: number) =>
     `SUM(EXISTS (SELECT 1 FROM an_days x WHERE x.device = v.id AND x.day = date(v.first_day, '+${n} day')))`;
   const retention = await all<{ week: string; n: number; d1: number; d7: number; d30: number }>(
@@ -208,6 +226,7 @@ export async function summary(db: DB, r: Range) {
   return {
     range: r,
     daily,
+    weekly,
     studyAvg: Math.round(studyAvg[0]?.avg ?? 0),
     retention,
     funnel,

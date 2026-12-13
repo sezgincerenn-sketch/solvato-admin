@@ -1,5 +1,5 @@
 // Admin panelinin sayfası (tek dosya, dış kaynak yok). En üstte Bize yaz mesajları (/api/messages: tarih, mesaj,
-// e-posta, sürüm, cihaz türü; Okundu ve Sil). Altında kullanım: tarih aralığı (7 / 30 / 90 gün) ve cihaz türü süzgeci;
+// e-posta, sürüm, cihaz türü; Okundu ve Sil). Altında kullanım: tarih aralığı (7 / 30 / 90 gün, 1 yıl) ve cihaz türü süzgeci;
 // beş bölüm: günlük kullanım, huni, konu ve seviye, ünvanlar (panel-unvan.md), cihaz ve sürüm. Veriyi /api/summary'den alır. Türkçe, koyu/açık
 // tema sistemden. Grafikler SVG; üstüne gelince değer görünür, her grafiğin altında sayılar tablo olarak da var.
 export const PANEL_HTML = `<!doctype html>
@@ -70,7 +70,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-
 <h2>Kullanım</h2>
 <div class="filters">
   <div class="seg" id="days" role="group" aria-label="Tarih aralığı">
-    <button data-v="7">7 gün</button><button data-v="30">30 gün</button><button data-v="90">90 gün</button>
+    <button data-v="7">7 gün</button><button data-v="30">30 gün</button><button data-v="90">90 gün</button><button data-v="365">1 yıl</button>
   </div>
   <div class="seg" id="form" role="group" aria-label="Cihaz">
     <button data-v="all">Hepsi</button><button data-v="phone">Telefon</button><button data-v="tablet">Tablet</button>
@@ -133,6 +133,27 @@ function lineChart(daily) {
     '<path d="' + path("dau") + '" fill="none" stroke="var(--s1)" stroke-width="2"/>' + hit + "</svg>";
 }
 
+/** Haftalık aktif cihaz: her hafta bir sütun (pazartesi tarihi) */
+function weeklyChart(weeks) {
+  if (!weeks.length) return '<p class="note">Bu aralıkta veri yok.</p>';
+  const W = 720, H = 180, L = 36, R = 10, T = 10, B = 26;
+  const max = Math.max(4, Math.ceil(Math.max(...weeks.map((w) => w.active)) / 4) * 4);
+  const bw = (W - L - R) / weeks.length;
+  const y = (v) => T + (H - T - B) * (1 - v / max);
+  let g = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = Math.round((max * k) / 4);
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--grid)"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+  }
+  const step = Math.ceil(weeks.length / 8);
+  weeks.forEach((w, i) => {
+    const x = L + i * bw;
+    g += '<rect x="' + (x + bw * 0.15).toFixed(1) + '" y="' + y(w.active).toFixed(1) + '" width="' + (bw * 0.7).toFixed(1) + '" height="' + (y(0) - y(w.active)).toFixed(1) + '" fill="var(--s2)"><title>' + dm(w.week) + " haftası · aktif " + w.active + " · yeni " + w.installs + "</title></rect>";
+    if (i % step === 0) g += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + dm(w.week) + "</text>";
+  });
+  return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Haftalık aktif cihaz">' + g + "</svg>";
+}
+
 function table(head, rows) {
   return "<table><thead><tr>" + head.map((h, i) => '<th class="' + (i ? "n" : "") + '">' + esc(h) + "</th>").join("") + "</tr></thead><tbody>" +
     rows.map((r) => "<tr>" + r.map((c, i) => '<td class="' + (i ? "n" : "") + '">' + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
@@ -164,11 +185,14 @@ function render(s) {
   document.getElementById("out").innerHTML =
     '<section><h2>Günlük kullanım</h2><div class="tiles">' +
       '<div class="tile"><b>' + last.dau + '</b><span>Bugün aktif cihaz</span></div>' +
-      '<div class="tile"><b>' + last.wau + '</b><span>Son 7 günde aktif</span></div>' +
+      '<div class="tile"><b>' + last.wau + '</b><span>Haftalık aktif (son 7 gün)</span></div>' +
       '<div class="tile"><b>' + installs + '</b><span>Yeni kurulum</span></div>' +
       '<div class="tile"><b>' + dur(s.studyAvg) + '</b><span>Ortalama çalışma (cihaz, gün başına)</span></div></div>' +
       lineChart(s.daily) +
       "<details><summary>Günlük sayılar</summary>" + table(["Gün", "Günlük", "Haftalık", "Yeni", "Çalışma"], s.daily.map((d) => [d.day, d.dau, d.wau, d.installs, dur(d.study)])) + "</details>" +
+      "<h3>Haftalık aktif cihaz</h3>" + weeklyChart(s.weekly) +
+      "<details><summary>Haftalık sayılar</summary>" + table(["Hafta (pazartesi)", "Aktif cihaz", "Yeni kurulum"], s.weekly.map((w) => [w.week, w.active, w.installs])) + "</details>" +
+      '<p class="note">Haftada en az bir gün uygulamayı açan cihaz. İlk ve son hafta seçilen aralıkla kesildiği için eksik olabilir. Kullanım verisi 13 ay saklanır.</p>' +
       "<h3>Geri gelme (kurulum haftasına göre)</h3>" +
       table(["Hafta", "Kurulum", "1. gün", "7. gün", "30. gün"], s.retention.map((r) => [r.week, r.n, pct(r.d1, r.n), pct(r.d7, r.n), pct(r.d30, r.n)])) +
     "</section>" +
