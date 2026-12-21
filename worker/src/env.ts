@@ -26,6 +26,9 @@ export interface Env {
   APPLE_WEB_SERVICES_ID?: string;
   /** Hesap silme sayfasının adres kökü (CORS), ör. "https://sezgincerenn-sketch.github.io" */
   SITE_ORIGIN?: string;
+  /** Meydan okuma bağlantısı (links.ts): Play imza anahtarının SHA-256 parmak izi, "AA:BB:…" (gizli değil; birden çoksa
+   *  virgülle). Boşken assetlinks.json boş liste verir ve Android bağlantıyı tarayıcıda açar. */
+  ANDROID_CERT_SHA256?: string;
   /** Sırlar */
   TICKET_KEY: string;
   APPLE_TEAM_ID?: string;

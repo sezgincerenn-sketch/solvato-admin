@@ -3,8 +3,11 @@
 // Anonim kullanım analitiği (analitik.md): POST /v1/events ve her gün 13 aydan eski kayıtların silinmesi (analytics.ts).
 // Sitedeki hesap silme sayfası (android.md "Hesap silme"): POST /web/delete, Google ya da Apple kimlik belgesiyle.
 // Bize yaz (kullanici-testi-revize-2.md): POST /v1/messages, 12 aydan eski mesajlar her gün silinir (messages.ts).
+// Meydan okuma bağlantısı (meydan-okuma-baglantisi.md): GET /m/KOD, /g sayfası ve /.well-known/ dosyaları (links.ts);
+// hiçbir şey kaydedilmez.
 // Kişisel veri yok: e-posta, ad, doğum yılı, IP saklanmaz ve günlüğe yazılmaz.
 import { cleanup, postEvents } from "./analytics";
+import { handleLink } from "./links";
 import { cleanupMessages, postMessage } from "./messages";
 import { randomToken, seal, sha256Hex, unseal } from "./crypto";
 import { type Deps, type Env, defaultDeps } from "./env";
@@ -275,6 +278,10 @@ async function dispatch(req: Request, env: Env, deps: Deps): Promise<Response> {
     const { success } = await env.MSG_RATE.limit({ key: "m:" + ip });
     if (!success) return fail(429, "rate_limited");
   }
+
+  // Meydan okuma bağlantısı: sayfa ve /.well-known/ dosyaları (veritabanına dokunmaz)
+  const link = handleLink(req, env);
+  if (link) return link;
 
   try {
     switch (route) {

@@ -20,6 +20,10 @@ GOOGLE_WEB_CLIENT_ID = "874226265896-8cpsp0rcn1822uo7nbm0466lh79dms2i.apps.googl
 # Sitedeki hesap silme sayfası: Apple Services ID (gizli değil; boşken sayfada Apple ile silme kapalı) ve sitenin adresi
 # APPLE_WEB_SERVICES_ID = ""
 SITE_ORIGIN = "https://sezgincerenn-sketch.github.io"
+# Meydan okuma bağlantısı (links.ts, meydan-okuma-baglantisi.md): Android App Links için Play imza anahtarının SHA-256
+# parmak izi (gizli değil). Play Console › Solfado › Test ve yayın › Uygulama bütünlüğü › Uygulama imzalama ›
+# "Uygulama imzalama anahtarı sertifikası" › SHA-256 sertifika parmak izi. Boşken Android bağlantıyı tarayıcıda açar.
+ANDROID_CERT_SHA256 = ""
 
 # Her gün 03:17 UTC: 13 aydan eski analitik kayıtları (analitik.md) ve 12 aydan eski mesajlar silinir
 [triggers]
