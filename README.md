@@ -54,7 +54,9 @@ cd worker && npm install && npm test && npm run typecheck
 1. Ceren panelde son Bize yaz mesajlarını okur (yeni panelde bu bölüm yok).
 2. `npm run db:migrate` (yalnız yeni `counts` tablosunu ekler, bir şey silmez).
 3. `npm run deploy`, sonra `npm run deploy:panel`.
-4. Ceren'in onayıyla `npm run sil:kullanim-ve-mesajlar` (**geri alınamaz**): cihaz numaralı eski kullanım tabloları ve
+4. `solvato-ios`'ta `python3 scripts/aylik-durum-eski.py > eski.json` ve panoya yükleme (geçmiş ayların rakamları; tablolar
+   silinince çıkarılamaz).
+5. Ceren'in onayıyla `npm run sil:kullanim-ve-mesajlar` (**geri alınamaz**): cihaz numaralı eski kullanım tabloları ve
    mesajlar.
 
 ### 60 gün sonra
