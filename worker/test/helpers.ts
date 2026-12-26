@@ -1,10 +1,10 @@
-// Test yardımcıları: D1 yerine node:sqlite (aynı SQL, aynı göç dosyası), sahte Apple ve Google (testte üretilen
-// anahtarlarla imzalı kimlik belgeleri), ayarlanabilir saat ve dış istek kaydı.
+// Test yardımcıları: D1 yerine node:sqlite (aynı SQL, aynı göç dosyası), sahte Apple (testte üretilen
+// anahtarla imzalı bildirimler), eski sürümle açılmış hesap, ayarlanabilir saat ve dış istek kaydı.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { b64url, sha256Hex } from "../src/crypto";
+import { b64url, randomToken, seal, sha256Hex } from "../src/crypto";
 import type { DB, Deps, Env, Stmt } from "../src/env";
-import { APPLE_KEYS, APPLE_REVOKE, APPLE_TOKEN, GOOGLE_KEYS, GOOGLE_TOKEN, clearKeyCache } from "../src/providers";
+import { APPLE_KEYS, APPLE_REVOKE, APPLE_TOKEN, clearKeyCache } from "../src/providers";
 
 // Vite "node:sqlite"i tanımıyor; Node'un kendi yükleyicisiyle
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
@@ -13,7 +13,7 @@ type DatabaseSync = InstanceType<typeof DatabaseSync>;
 export function memoryDB(): DB & { raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec("PRAGMA foreign_keys = ON");
-  for (const f of ["0001_hesap.sql", "0002_analitik.sql", "0003_mesajlar.sql", "0004_mesaj_platform.sql"]) {
+  for (const f of ["0001_hesap.sql", "0002_analitik.sql", "0003_mesajlar.sql", "0004_mesaj_platform.sql", "0005_sayimlar.sql"]) {
     raw.exec(readFileSync(new URL("../migrations/" + f, import.meta.url), "utf8"));
   }
   const stmt = (sql: string, values: unknown[] = []): Stmt => ({
@@ -68,21 +68,10 @@ async function p8(): Promise<string> {
   return `-----BEGIN PRIVATE KEY-----\n${b64.match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----`;
 }
 
-export const GOOGLE_ID = "123-abc.apps.googleusercontent.com";
-/** Android girişinin alıcısı: web istemcisi */
-export const GOOGLE_WEB_ID = "456-web.apps.googleusercontent.com";
-/** Sitedeki hesap silme sayfası */
-export const APPLE_WEB_ID = "com.solvato.app.web";
-export const SITE = "https://site.example";
-export const GOOGLE_REDIRECT = "com.googleusercontent.apps.123-abc:/oauth2redirect";
-
 export async function setup() {
   clearKeyCache();
   const apple = await rsaKey("apple1");
-  const google = await rsaKey("google1");
   const calls: { url: string; body: string }[] = [];
-  /** Google'ın kod → kimlik belgesi eşlemesi */
-  const googleCodes = new Map<string, string>();
   let now = Date.UTC(2026, 10, 29, 12);
   const deps: Deps = {
     now: () => now,
@@ -92,18 +81,8 @@ export async function setup() {
       calls.push({ url, body });
       const ok = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
       if (url === APPLE_KEYS) return ok({ keys: [apple.pub] });
-      if (url === GOOGLE_KEYS) return ok({ keys: [google.pub] });
-      if (url === APPLE_TOKEN) {
-        const code = new URLSearchParams(body).get("code");
-        if (code === "saglik-kontrolu") return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
-        return ok({ refresh_token: "apple-refresh-1" });
-      }
+      if (url === APPLE_TOKEN) return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
       if (url === APPLE_REVOKE) return new Response(null, { status: 200 });
-      if (url === GOOGLE_TOKEN) {
-        const code = new URLSearchParams(body).get("code") ?? "";
-        const t = googleCodes.get(code);
-        return t ? ok({ id_token: t }) : new Response("{}", { status: 400 });
-      }
       return new Response("", { status: 404 });
     }) as typeof fetch,
   };
@@ -111,10 +90,6 @@ export async function setup() {
   const env: Env = {
     DB: db,
     APPLE_BUNDLE_ID: "com.solvato.app",
-    GOOGLE_CLIENT_ID: GOOGLE_ID,
-    GOOGLE_WEB_CLIENT_ID: GOOGLE_WEB_ID,
-    APPLE_WEB_SERVICES_ID: APPLE_WEB_ID,
-    SITE_ORIGIN: SITE,
     TICKET_KEY: b64url(crypto.getRandomValues(new Uint8Array(32))),
     APPLE_TEAM_ID: "TEAM123",
     APPLE_KEY_ID: "KEY123",
@@ -130,18 +105,17 @@ export async function setup() {
     advance(ms: number) {
       now += ms;
     },
-    /** Apple kimlik belgesi (nonce'un SHA-256'sı içinde) */
-    async appleToken(sub: string, nonce: string, over: Record<string, unknown> = {}) {
-      return apple.sign({
-        iss: "https://appleid.apple.com",
-        aud: "com.solvato.app",
-        sub,
-        iat: sec(),
-        exp: sec() + 600,
-        nonce: await sha256Hex(nonce),
-        email: "gizli@privaterelay.appleid.com",
-        ...over,
-      });
+    /** Eski sürümle açılmış hesap (sunucu artık hesap açmadığı için kayıtlar doğrudan yazılır); dönen: oturum anahtarı */
+    async oldAccount(sub = "001234.apple", provider: "apple" | "google" = "apple", doc?: object) {
+      const token = randomToken();
+      const refresh = provider === "apple" ? await seal(env.TICKET_KEY, "apple_refresh", "apple-refresh-1") : null;
+      const id = "u-" + provider + "-" + sub;
+      db.raw.prepare("INSERT INTO users (id, created_at) VALUES (?, ?)").run(id, now);
+      db.raw.prepare("INSERT INTO identities (provider, sub, user_id, apple_refresh) VALUES (?, ?, ?, ?)").run(provider, sub, id, refresh);
+      db.raw.prepare("INSERT INTO sessions (token_hash, user_id, created_at, last_used_at) VALUES (?, ?, ?, ?)")
+        .run(await sha256Hex(token), id, now, now);
+      if (doc) db.raw.prepare("INSERT INTO docs (user_id, version, body, updated_at) VALUES (?, 3, ?, ?)").run(id, JSON.stringify(doc), now);
+      return token;
     },
     async appleNotification(type: string, sub: string) {
       return apple.sign({
@@ -153,33 +127,6 @@ export async function setup() {
         events: JSON.stringify({ type, sub, event_time: now }),
       });
     },
-    /** Google'da `code` ile alınacak kimlik belgesi */
-    async googleCode(code: string, sub: string, over: Record<string, unknown> = {}) {
-      googleCodes.set(
-        code,
-        await google.sign({
-          iss: "https://accounts.google.com",
-          aud: GOOGLE_ID,
-          sub,
-          iat: sec(),
-          exp: sec() + 600,
-          ...over,
-        }),
-      );
-    },
-    /** Android'in Credential Manager'dan aldığı kimlik belgesi (alıcı web istemcisi, azp Android istemcisi) */
-    async googleIdToken(sub: string, over: Record<string, unknown> = {}) {
-      return google.sign({
-        iss: "https://accounts.google.com",
-        aud: GOOGLE_WEB_ID,
-        azp: "789-android.apps.googleusercontent.com",
-        sub,
-        iat: sec(),
-        exp: sec() + 3600,
-        ...over,
-      });
-    },
-    signWithAppleKey: apple.sign,
   };
 }
 

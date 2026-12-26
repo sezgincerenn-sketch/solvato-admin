@@ -16,20 +16,11 @@ export interface Env {
   DB: DB;
   /** İstek sınırı (Cloudflare Rate Limiting; anahtarlar saklanmaz) */
   RATE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
-  /** Bize yaz: IP başına dakikada 3 mesaj */
-  MSG_RATE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   APPLE_BUNDLE_ID: string;
-  GOOGLE_CLIENT_ID?: string;
-  /** Android girişi: Google Cloud'daki web istemcisinin kimliği (gizli değil; Android'in kimlik belgesinin alıcısı) */
-  GOOGLE_WEB_CLIENT_ID?: string;
-  /** Sitedeki hesap silme sayfası: Apple ile web girişinin Services ID'si (gizli değil). Boşken sayfada Apple kapalı. */
-  APPLE_WEB_SERVICES_ID?: string;
-  /** Hesap silme sayfasının adres kökü (CORS), ör. "https://sezgincerenn-sketch.github.io" */
-  SITE_ORIGIN?: string;
   /** Meydan okuma bağlantısı (links.ts): Play imza anahtarının SHA-256 parmak izi, "AA:BB:…" (gizli değil; birden çoksa
    *  virgülle). Boşken assetlinks.json boş liste verir ve Android bağlantıyı tarayıcıda açar. */
   ANDROID_CERT_SHA256?: string;
-  /** Sırlar */
+  /** Sırlar (60 günlük geçiş: eski hesap silinirken Apple iznini kaldırmak için; sonra silinir) */
   TICKET_KEY: string;
   APPLE_TEAM_ID?: string;
   APPLE_KEY_ID?: string;

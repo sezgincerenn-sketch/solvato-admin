@@ -1,7 +1,7 @@
-// Admin panelinin sayfası (tek dosya, dış kaynak yok). En üstte Bize yaz mesajları (/api/messages: tarih, mesaj,
-// e-posta, sürüm, cihaz türü; Okundu ve Sil). Altında kullanım: tarih aralığı (7 / 30 / 90 gün, 1 yıl) ve cihaz türü süzgeci;
-// beş bölüm: günlük kullanım, huni, konu ve seviye, ünvanlar (panel-unvan.md), cihaz ve sürüm. Veriyi /api/summary'den alır. Türkçe, koyu/açık
-// tema sistemden. Grafikler SVG; üstüne gelince değer görünür, her grafiğin altında sayılar tablo olarak da var.
+// Admin panelinin sayfası (tek dosya, dış kaynak yok): tarih aralığı (7 / 30 / 90 gün, 1 yıl), cihaz türü ve platform
+// süzgeci; beş bölüm: günlük kullanım, huni, konu ve seviye, ünvanlar, cihaz ve sürüm. Veriyi /api/summary'den alır;
+// hepsi kimliksiz sayımlar. Türkçe, koyu/açık tema sistemden. Grafikler SVG; üstüne gelince değer görünür, her grafiğin
+// altında sayılar tablo olarak da var.
 export const PANEL_HTML = `<!doctype html>
 <html lang="tr">
 <head>
@@ -49,24 +49,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 svg text { fill: var(--muted); font-size: 11px; }
 .note { color: var(--muted); font-size: 13px; }
 details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
-.msgs { display: grid; gap: 10px; }
-.msg { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.msg.new { border-color: var(--s1); border-left-width: 4px; }
-.msg .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 13px; }
-.msg .meta b { color: var(--text); font-weight: 600; }
-.msg .meta a { color: var(--s1); overflow-wrap: anywhere; }
-.msg p { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg .actions { display: flex; gap: 8px; }
-.msg .actions button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
-.msg .actions button.del { color: #c0392b; }
-.badge { display: inline-block; background: var(--s1); color: #fff; border-radius: 999px; padding: 0 8px; font-size: 13px; margin-left: 6px; vertical-align: middle; }
 </style>
 </head>
 <body>
 <main>
 <h1>Solfado · Panel</h1>
-<section><h2>Mesajlar<span id="unread"></span></h2><div id="msgs"><p class="note">Yükleniyor…</p></div>
-<p class="note">Uygulamadaki Bize yaz formundan. 12 aydan eskiler kendiliğinden silinir.</p></section>
 <h2>Kullanım</h2>
 <div class="filters">
   <div class="seg" id="days" role="group" aria-label="Tarih aralığı">
@@ -108,10 +95,10 @@ function bars(rows, total) {
     ((100 * r.n) / max).toFixed(1) + '%"></div></div><span class="v">' + r.n + (total ? " · " + pct(r.n, total) : "") + "</span></div>").join("") + "</div>";
 }
 
-/** Günlük ve haftalık aktif cihaz: iki çizgi, tek eksen */
+/** Günlük aktif cihaz ve yeni kurulum: iki çizgi, tek eksen */
 function lineChart(daily) {
   const W = 720, H = 220, L = 36, R = 10, T = 10, B = 26;
-  const max = Math.max(4, Math.ceil(Math.max(...daily.map((d) => Math.max(d.dau, d.wau))) / 4) * 4);
+  const max = Math.max(4, Math.ceil(Math.max(...daily.map((d) => Math.max(d.dau, d.installs))) / 4) * 4);
   const x = (i) => L + (daily.length < 2 ? 0 : (i * (W - L - R)) / (daily.length - 1));
   const y = (v) => T + (H - T - B) * (1 - v / max);
   const path = (k) => daily.map((d, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(d[k]).toFixed(1)).join(" ");
@@ -125,11 +112,11 @@ function lineChart(daily) {
   let hit = "";
   daily.forEach((d, i) => {
     const w = (W - L - R) / Math.max(1, daily.length - 1);
-    hit += '<rect x="' + (x(i) - w / 2) + '" y="' + T + '" width="' + w + '" height="' + (H - T - B) + '" fill="transparent"><title>' + dm(d.day) + " · günlük " + d.dau + " · haftalık " + d.wau + " · yeni " + d.installs + "</title></rect>";
+    hit += '<rect x="' + (x(i) - w / 2) + '" y="' + T + '" width="' + w + '" height="' + (H - T - B) + '" fill="transparent"><title>' + dm(d.day) + " · günlük " + d.dau + " · yeni " + d.installs + "</title></rect>";
   });
-  return '<div class="legend"><span><i style="background:var(--s1)"></i>Günlük aktif</span><span><i style="background:var(--s2)"></i>Haftalık aktif (son 7 gün)</span></div>' +
-    '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Günlük ve haftalık aktif cihaz">' + g +
-    '<path d="' + path("wau") + '" fill="none" stroke="var(--s2)" stroke-width="2"/>' +
+  return '<div class="legend"><span><i style="background:var(--s1)"></i>Günlük aktif</span><span><i style="background:var(--s2)"></i>Yeni kurulum</span></div>' +
+    '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Günlük aktif cihaz ve yeni kurulum">' + g +
+    '<path d="' + path("installs") + '" fill="none" stroke="var(--s2)" stroke-width="2"/>' +
     '<path d="' + path("dau") + '" fill="none" stroke="var(--s1)" stroke-width="2"/>' + hit + "</svg>";
 }
 
@@ -154,27 +141,29 @@ function weeklyChart(weeks) {
   return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Haftalık aktif cihaz">' + g + "</svg>";
 }
 
+/** Haftanın ilk ve son günü: "21.12–27.12" */
+const weekText = (w) => dm(w) + "–" + dm(new Date(Date.parse(w) + 6 * 864e5).toISOString());
+
 function table(head, rows) {
   return "<table><thead><tr>" + head.map((h, i) => '<th class="' + (i ? "n" : "") + '">' + esc(h) + "</th>").join("") + "</tr></thead><tbody>" +
     rows.map((r) => "<tr>" + r.map((c, i) => '<td class="' + (i ? "n" : "") + '">' + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
 }
 
-/** Ünvanlar: her ünvanda kaç cihaz (son açılış), Efsane'de ve yaklaşan sayıları */
+/** Ünvanlar: son tam haftada her ünvanda kaç cihaz, Efsane'de ve yaklaşan sayıları */
 function ranksSection(k) {
   const known = k.rows.reduce((a, r) => a + r.n, 0);
   const tr = (n) => n.toLocaleString("tr-TR");
   return '<section><h2>Ünvanlar</h2>' + (known === 0
-    ? '<p class="note">Henüz ünvan bilgisi yok. 1.0.1 ve sonrasıyla gelir.</p>'
+    ? '<p class="note">' + weekText(k.week) + " haftasında ünvan bilgisi yok." + '</p>'
     : '<div class="tiles"><div class="tile"><b>' + k.legend + "</b><span>" + esc(k.last.label) + "'de (cihaz)</span></div>" +
       '<div class="tile"><b>' + k.near + "</b><span>" + esc(k.last.label) + "'ye yaklaşan (2.000 XP'den az kalan)</span></div></div>" +
-      "<h3>Ünvana göre cihaz (aralıktaki son açılış)</h3>" + bars(k.rows.map((r) => ({ label: r.rank + ". " + r.label, n: r.n })), known)) +
-    '<p class="note">Son ünvan ' + esc(k.last.label) + " (" + tr(k.last.min) + " XP). Yaklaşan ya da ulaşan çoğalırsa yeni ünvanlar eklenmeli." +
-    (k.unknown ? " Bilgisi olmayan: " + k.unknown + " cihaz." : "") + "</p></section>";
+      "<h3>Ünvana göre cihaz (" + weekText(k.week) + " haftası)</h3>" + bars(k.rows.map((r) => ({ label: r.rank + ". " + r.label, n: r.n })), known)) +
+    '<p class="note">Son ünvan ' + esc(k.last.label) + " (" + tr(k.last.min) + " XP). Yaklaşan ya da ulaşan çoğalırsa yeni ünvanlar eklenmeli.</p></section>";
 }
 
 function render(s) {
-  const last = s.daily[s.daily.length - 1] || { dau: 0, wau: 0 };
-  const installs = s.daily.reduce((a, d) => a + d.installs, 0);
+  const last = s.daily[s.daily.length - 1] || { dau: 0 };
+  const week = s.weekly[s.weekly.length - 1] || { active: 0 };
   const f = s.funnel;
   const ends = f.ends;
   const endTotal = (ends.done || 0) + (ends.skipped || 0) + (ends.teacher || 0);
@@ -185,18 +174,18 @@ function render(s) {
   document.getElementById("out").innerHTML =
     '<section><h2>Günlük kullanım</h2><div class="tiles">' +
       '<div class="tile"><b>' + last.dau + '</b><span>Bugün aktif cihaz</span></div>' +
-      '<div class="tile"><b>' + last.wau + '</b><span>Haftalık aktif (son 7 gün)</span></div>' +
-      '<div class="tile"><b>' + installs + '</b><span>Yeni kurulum</span></div>' +
+      '<div class="tile"><b>' + week.active + '</b><span>Bu hafta aktif cihaz</span></div>' +
+      '<div class="tile"><b>' + s.funnel.installs + '</b><span>Yeni kurulum</span></div>' +
       '<div class="tile"><b>' + dur(s.studyAvg) + '</b><span>Ortalama çalışma (cihaz, gün başına)</span></div></div>' +
       lineChart(s.daily) +
-      "<details><summary>Günlük sayılar</summary>" + table(["Gün", "Günlük", "Haftalık", "Yeni", "Çalışma"], s.daily.map((d) => [d.day, d.dau, d.wau, d.installs, dur(d.study)])) + "</details>" +
+      "<details><summary>Günlük sayılar</summary>" + table(["Gün", "Aktif", "Yeni", "Çalışma"], s.daily.map((d) => [d.day, d.dau, d.installs, dur(d.study)])) + "</details>" +
       "<h3>Haftalık aktif cihaz</h3>" + weeklyChart(s.weekly) +
       "<details><summary>Haftalık sayılar</summary>" + table(["Hafta (pazartesi)", "Aktif cihaz", "Yeni kurulum"], s.weekly.map((w) => [w.week, w.active, w.installs])) + "</details>" +
-      '<p class="note">Haftada en az bir gün uygulamayı açan cihaz. İlk ve son hafta seçilen aralıkla kesildiği için eksik olabilir. Kullanım verisi 13 ay saklanır.</p>' +
+      '<p class="note">Haftada (pazartesi–pazar) en az bir gün uygulamayı açan cihaz; son hafta sürüyor. Sayımlar kimliksizdir, 13 ay saklanır.</p>' +
       "<h3>Geri gelme (kurulum haftasına göre)</h3>" +
       table(["Hafta", "Kurulum", "1. gün", "7. gün", "30. gün"], s.retention.map((r) => [r.week, r.n, pct(r.d1, r.n), pct(r.d7, r.n), pct(r.d30, r.n)])) +
     "</section>" +
-    '<section><h2>Huni</h2><p class="note">Bu aralıkta ilk kez görülen ' + f.installs + " cihaz.</p>" +
+    '<section><h2>Huni</h2><p class="note">Bu aralıkta ' + f.installs + " yeni kurulum. Sayımlar kimliksiz: basamaklar aynı dönemin sayılarıdır, aynı cihazları izlemez.</p>" +
       '<div class="grid2"><div><h3>Tanıtım</h3>' + bars(f.steps.filter((x) => x.step !== "account" || x.n > 0).map((x) => ({ label: lab("step", x.step), n: x.n })), f.installs) +
       '<p class="note">Bitti ' + (ends.done || 0) + " · Atla " + (ends.skipped || 0) + " (" + pct(ends.skipped || 0, endTotal) + ") · Öğretmen " + (ends.teacher || 0) + "</p></div>" +
       "<div><h3>Sonrası</h3>" + bars([
@@ -205,8 +194,8 @@ function render(s) {
         { label: "Öğretmen kodu uygulandı", n: f.teacherCode }, { label: "Hatırlatma açıldı", n: f.reminder },
       ], f.installs) + "</div></div></section>" +
     '<section><h2>Konu ve seviye</h2>' +
-      table(["Konu", "Tur", "Cihaz", "Doğruluk"], s.topics.map((t) => [lab("kind", t.kind) + (t.kind === "topic" || t.kind === "daily" || t.kind === "challenge" ? " · " + lab("topic", t.topic) : ""), t.rounds, t.devices, t.accuracy == null ? "—" : "%" + t.accuracy])) +
-      '<div class="grid2"><div><h3>Seviye (cihazın son konu turu)</h3>' + bars(s.levels.map((l) => ({ label: lab("level", l.level), n: l.n })), s.levels.reduce((a, b) => a + b.n, 0)) +
+      table(["Konu", "Tur", "Doğruluk"], s.topics.map((t) => [lab("kind", t.kind) + (t.kind === "topic" || t.kind === "daily" || t.kind === "challenge" ? " · " + lab("topic", t.topic) : ""), t.rounds, t.accuracy == null ? "—" : "%" + t.accuracy])) +
+      '<div class="grid2"><div><h3>Seviye (tanıtım sonunda)</h3>' + bars(s.levels.map((l) => ({ label: lab("level", l.level), n: l.n })), s.levels.reduce((a, b) => a + b.n, 0)) +
       "<h3>Turdan yarıda çıkma</h3>" + bars(Object.keys(LABELS.kind).filter((k) => kinds[k] || s.exits[k]).map((k) => ({ label: lab("kind", k), n: s.exits[k] || 0 }))) +
       '<p class="note">' + Object.keys(LABELS.kind).filter((k) => kinds[k] || s.exits[k]).map((k) => lab("kind", k) + " " + pct(s.exits[k] || 0, (s.exits[k] || 0) + (kinds[k] || 0))).join(" · ") + "</p></div>" +
       "<div><h3>En çok yanlış yapılan notalar</h3>" + bars(s.wrong.map((w) => ({ label: w.note, n: w.n }))) +
@@ -215,10 +204,10 @@ function render(s) {
     '<section><h2>Cihaz ve sürüm</h2><div class="grid2">' +
       "<div><h3>iOS / Android</h3>" + bars(Object.entries(s.device.platforms || {}).map(([k, n]) => ({ label: lab("platform", k), n })), devTotal) +
       "<h3>Telefon / Tablet</h3>" + bars(Object.entries(s.device.forms).map(([k, n]) => ({ label: lab("form", k), n })), devTotal) +
-      "<h3>Uygulama sürümü</h3>" + bars(dist(s.device.versions, "x")) + "<h3>İşletim sistemi sürümü</h3>" + bars(dist(s.device.os, "x")) + "</div>" +
+      "<h3>Uygulama sürümü</h3>" + bars(dist(s.device.versions, "x"), devTotal) + "<h3>İşletim sistemi sürümü</h3>" + bars(s.device.os.map((r) => ({ label: r.value.replace(/^ios-/, "iOS ").replace(/^android-/, "Android "), n: r.n }))) + "</div>" +
       "<div><h3>Tema</h3>" + bars(dist(s.device.theme, "theme")) + "<h3>Büyük yazı</h3>" + bars(dist(s.device.largeText, "bool")) +
-      "<h3>VoiceOver</h3>" + bars(dist(s.device.voiceOver, "bool")) + "<h3>Dil</h3>" + bars(dist(s.device.lang, "lang")) + "</div></div>" +
-      '<p class="note">Ayrıntılar her cihazın aralıktaki son açılışından. Tek cihazın olayları gösterilmez.</p></section>';
+      "<h3>VoiceOver / TalkBack</h3>" + bars(dist(s.device.voiceOver, "bool")) + "<h3>Dil</h3>" + bars(dist(s.device.lang, "lang")) + "</div></div>" +
+      '<p class="note">Son tam hafta: ' + weekText(s.device.week) + ". Her başlık ayrı sayılır, birleştirilmez.</p></section>";
 }
 
 async function load() {
@@ -231,44 +220,6 @@ async function load() {
     document.getElementById("out").innerHTML = '<p class="note">Veri alınamadı (' + esc(e.message) + ").</p>";
   }
 }
-// Bize yaz mesajları
-const FORM = { phone: "Telefon", tablet: "Tablet" };
-const OS = { ios: "iOS", android: "Android" };
-const when = (ms) => new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-function renderMessages(list) {
-  const unread = list.filter((m) => !m.read).length;
-  document.getElementById("unread").innerHTML = unread ? '<span class="badge">' + unread + " yeni</span>" : "";
-  document.getElementById("msgs").innerHTML = list.length === 0 ? '<p class="note">Henüz mesaj yok.</p>' :
-    '<div class="msgs">' + list.map((m) =>
-      '<article class="msg' + (m.read ? "" : " new") + '" data-id="' + m.id + '"><div class="meta"><b>' + esc(when(m.created_at)) + "</b>" +
-      "<span>" + (m.email ? '<a href="mailto:' + esc(m.email) + '">' + esc(m.email) + "</a>" : "E-posta yok") + "</span>" +
-      "<span>Sürüm " + esc(m.app) + " · " + (OS[m.platform] || "iOS") + " " + esc(m.ios) + "</span><span>" + esc(FORM[m.form] || m.form) + "</span></div>" +
-      "<p>" + esc(m.message) + "</p>" +
-      '<div class="actions"><button data-act="read" data-read="' + (m.read ? "0" : "1") + '">' + (m.read ? "Okunmadı yap" : "Okundu") + "</button>" +
-      '<button class="del" data-act="del">Sil</button></div></article>').join("") + "</div>";
-}
-async function loadMessages() {
-  try {
-    const r = await fetch("api/messages", { credentials: "same-origin" });
-    if (!r.ok) throw new Error(r.status);
-    renderMessages((await r.json()).messages);
-  } catch (e) {
-    document.getElementById("msgs").innerHTML = '<p class="note">Mesajlar alınamadı (' + esc(e.message) + ").</p>";
-  }
-}
-document.getElementById("msgs").addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest("button[data-act]");
-  if (!b) return;
-  const id = b.closest("[data-id]").dataset.id;
-  if (b.dataset.act === "del" && !confirm("Bu mesaj silinsin mi? Geri alınamaz.")) return;
-  b.disabled = true;
-  const r = b.dataset.act === "del"
-    ? await fetch("api/messages/" + id, { method: "DELETE", headers: { "x-panel": "1" }, credentials: "same-origin" })
-    : await fetch("api/messages/" + id + "/read", { method: "POST", headers: { "x-panel": "1", "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ read: b.dataset.read === "1" }) });
-  if (!r.ok) alert("Olmadı (" + r.status + ").");
-  loadMessages();
-});
-loadMessages();
 
 for (const id of ["days", "form", "platform"]) {
   document.getElementById(id).addEventListener("click", (e) => {
