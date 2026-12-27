@@ -91,17 +91,19 @@ function storeButtons(userAgent: string): string {
 /** `/m/KOD`: arkadaşın meydan okuması */
 export function challengePage(rawCode: string, userAgent: string): string {
   const code = displayCode(rawCode);
-  const title = "Sana bir meydan okuma geldi!";
+  // Kodsuz `/m/`: "Sonucu gönder" mesajının bağlantısı; davet değil, sonuç
+  const title = code ? "Sana bir meydan okuma geldi!" : "Solfado'da meydan okuma";
+  const lead = code ? "Arkadaşın Solfado'da aynı soruları çözmeni istiyor." : "Aynı soruları çözün, sonuçları karşılaştırın.";
   return page(
     title,
-    "Arkadaşın Solfado'da sana meydan okuyor. Aynı soruları çöz, sonuçları karşılaştırın.",
+    code ? "Arkadaşın Solfado'da sana meydan okuyor. Aynı soruları çöz, sonuçları karşılaştırın." : lead,
     `<h1>${title}</h1>
-<p class="lead">Arkadaşın Solfado'da aynı soruları çözmeni istiyor.</p>
+<p class="lead">${lead}</p>
 ${code ? `<p class="code">${code}</p>` : ""}
 <div class="stores">
 ${storeButtons(userAgent)}
 </div>
-<p class="hint">Uygulamayı yükledikten sonra bu bağlantıya tekrar dokun ya da kodu Oyunlar &gt; Arkadaşına meydan oku'ya yaz.</p>`,
+<p class="hint">Uygulamayı yükledikten sonra bu bağlantıya tekrar dokun ya da ${code ? "kodu Oyunlar &gt; Arkadaşına meydan oku'ya yaz" : "Oyunlar &gt; Arkadaşına meydan oku'yu aç"}.</p>`,
   );
 }
 

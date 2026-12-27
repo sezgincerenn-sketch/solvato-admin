@@ -114,8 +114,12 @@ describe("başka cihaz: GET /m/KOD sayfası", () => {
     expect(b).not.toContain("<b>");
     expect((await get("/m/abcd-efgh/")).status).toBe(200);
     // Kodsuz: kutu yok, sayfa yine açılır
-    const empty = await (await get("/m")).text();
-    expect(empty).toContain("Sana bir meydan okuma geldi!");
+    const empty = await (await get("/m/")).text();
+    expect(empty).toMatch(/og:title" content="Solfado(&#39;|')da meydan okuma"/);
+    expect(empty).toContain("Aynı soruları çözün, sonuçları karşılaştırın.");
+    expect(empty).not.toContain("Sana bir meydan okuma geldi!");
+    expect(empty).not.toContain("kodu Oyunlar");
+    expect((await get("/m")).status).toBe(200);
     expect(empty).not.toContain('class="code"');
     // Başka yol bağlantı sayılmaz
     expect((await get("/m/ABCD/EFGH")).status).toBe(404);
