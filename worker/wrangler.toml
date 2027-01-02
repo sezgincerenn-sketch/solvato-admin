@@ -13,10 +13,11 @@ enabled = false
 
 [vars]
 APPLE_BUNDLE_ID = "com.solvato.app"
-# Meydan okuma bağlantısı (links.ts, meydan-okuma-baglantisi.md): Android App Links için Play imza anahtarının SHA-256
-# parmak izi (gizli değil). Play Console › Solfado › Test ve yayın › Uygulama bütünlüğü › Uygulama imzalama ›
-# "Uygulama imzalama anahtarı sertifikası" › SHA-256 sertifika parmak izi. Boşken Android bağlantıyı tarayıcıda açar.
-ANDROID_CERT_SHA256 = "6A:62:A5:CE:16:61:80:37:03:93:FD:9C:08:CD:E8:DC:71:E1:17:30:60:84:B5:D7:65:15:78:3F:A5:C8:81:57"
+# Meydan okuma bağlantısı (links.ts, meydan-okuma-baglantisi.md): Android App Links için Play imza anahtarlarının SHA-256
+# parmak izleri (gizli değil, virgülle). Play üç anahtar kullanıyor (klasik, kuantum uyumlu, önceki); biri eksikse bazı
+# telefonlarda bağlantı uygulama yerine tarayıcıda açılır. Yeri: Play Console › Solfado › Google Play ile korunanlar ›
+# Google Play Uygulama İmzalama › Yönetin. Anahtar değişirse yenisi de eklenir.
+ANDROID_CERT_SHA256 = "6A:62:A5:CE:16:61:80:37:03:93:FD:9C:08:CD:E8:DC:71:E1:17:30:60:84:B5:D7:65:15:78:3F:A5:C8:81:57,2F:E9:ED:98:61:5F:2D:FA:D5:F5:EF:CB:BB:33:E5:7D:5E:40:DE:2F:72:75:15:6B:9B:85:A6:CB:F8:3B:B8:64,DA:A2:AC:7E:78:24:4C:AB:96:29:CE:03:49:7B:62:E5:DC:0B:D3:4C:57:D9:25:9D:A5:07:20:3F:06:30:E6:A6"
 
 # Her gün 03:17 UTC: 13 aydan eski kullanım sayımları silinir
 [triggers]
